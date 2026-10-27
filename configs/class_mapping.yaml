@@ -1,0 +1,57 @@
+# Sınıf Eşleştirme — Kaynak veri seti etiketleri → Proje sınıf şeması
+#
+# Projenin 5 sınıfı. Sıralama = YOLO sınıf indeksleri (0..4).
+project_classes:
+  - insan      # 0
+  - hayvan     # 1
+  - arac       # 2
+  - silah      # 3
+  - techizat   # 4
+
+# Kaynak setlerdeki (FLIR, VisDrone, HIT-UAV vb.) etiket adlarının proje
+# sınıfına eşlenmesi. Anahtarlar küçük harfe çevrilerek karşılaştırılır.
+# Haritada olmayan etiketler atlanır (prepare_dataset.py bunları raporlar).
+label_map:
+  # --- insan ---
+  person: insan
+  people: insan
+  pedestrian: insan
+  human: insan
+  man: insan
+  woman: insan
+
+  # --- hayvan ---
+  animal: hayvan
+  dog: hayvan
+  cat: hayvan
+  horse: hayvan
+  cow: hayvan
+  sheep: hayvan
+  bird: hayvan
+
+  # --- araç ---
+  car: arac
+  van: arac
+  truck: arac
+  bus: arac
+  motor: arac
+  motorcycle: arac
+  motorbike: arac
+  bicycle: arac
+  vehicle: arac
+  awning-tricycle: arac
+  tricycle: arac
+
+  # --- silah ---
+  weapon: silah
+  gun: silah
+  rifle: silah
+  pistol: silah
+  firearm: silah
+
+  # --- teçhizat ---
+  equipment: techizat
+  gear: techizat
+  backpack: techizat
+  helmet: techizat
+  tent: techizat

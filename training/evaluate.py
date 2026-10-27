@@ -19,7 +19,7 @@ except Exception:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Model değerlendirme (iskelet)")
     parser.add_argument("--weights", required=False, default="models/best.pt")
-    parser.add_argument("--data", default="data/processed/dataset.yaml")
+    parser.add_argument("--data", default="configs/dataset.yaml")
     args = parser.parse_args()
 
     print(f"[iskelet] Değerlendirilecek model: {args.weights}")

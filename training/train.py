@@ -21,7 +21,7 @@ except Exception:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="YOLO eğitim scripti (iskelet)")
-    parser.add_argument("--data", default="data/processed/dataset.yaml",
+    parser.add_argument("--data", default="configs/dataset.yaml",
                         help="Veri seti yapılandırma dosyası (YOLO formatı)")
     parser.add_argument("--model", default="yolov8n.pt",
                         help="Başlangıç ağırlıkları (transfer learning)")
