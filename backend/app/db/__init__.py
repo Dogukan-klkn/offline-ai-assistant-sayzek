@@ -1,0 +1,1 @@
+"""Yerel veritabanı modülü."""

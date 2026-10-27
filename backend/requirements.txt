@@ -1,0 +1,31 @@
+# --- Çekirdek / API ---
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+websockets==13.1
+python-multipart==0.0.12
+
+# --- Görüntü işleme ---
+opencv-python==4.10.0.84
+numpy==1.26.4
+Pillow==10.4.0
+
+# --- Nesne tespiti / takip ---
+ultralytics==8.3.0          # YOLO
+# ByteTrack, ultralytics içinde tracker olarak gelir
+
+# --- Çıkarım / sıkıştırma (quantization) ---
+onnx==1.16.2
+onnxruntime-gpu==1.19.2     # GPU yoksa: onnxruntime==1.19.2
+
+# --- Veritabanı ---
+duckdb==1.1.1
+# SQLite Python standart kütüphanesindedir (ek kurulum gerektirmez)
+
+# --- VLM asistanı (offline) ---
+# Model çalıştırma motoru kuruluma göre eklenecek:
+# llama-cpp-python==0.3.1   # GGUF quantize VLM için
+# transformers==4.45.0      # Qwen2-VL/LLaVA için (alternatif)
+
+# --- Yardımcı ---
+python-dotenv==1.0.1

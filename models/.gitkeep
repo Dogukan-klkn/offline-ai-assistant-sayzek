@@ -1,0 +1,2 @@
+# Eğitilmiş ve quantize modeller bu klasöre yerleştirilecek (git dışı tutulur).
+# best.pt, model.onnx, model.engine, vlm.gguf vb.

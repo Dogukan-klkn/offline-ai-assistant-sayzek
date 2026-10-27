@@ -1,0 +1,3 @@
+# Veri setleri bu klasöre yerleştirilecek (git dışı tutulur).
+# raw/       -> ham indirilen veri setleri
+# processed/ -> ön işlenmiş, YOLO formatına hazır veri

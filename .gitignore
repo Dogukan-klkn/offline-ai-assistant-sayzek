@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Veri ve modeller (büyük dosyalar) — her konumda model ağırlıklarını dışla
+data/raw/
+data/processed/
+*.pt
+*.onnx
+*.engine
+*.gguf
+*.weights
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Ortam ve gizli bilgiler
+.env
+*.local
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Loglar ve geçici
+*.log
+*.tmp
+runs/
+outputs/
