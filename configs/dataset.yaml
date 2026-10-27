@@ -1,0 +1,18 @@
+# YOLO Veri Seti Yapılandırması (Ultralytics formatı)
+#
+# Bu dosya, prepare_dataset.py tarafından üretilen işlenmiş veri setini
+# tanımlar. Yollar proje kök dizinine görelidir (komutları repo kökünden
+# çalıştırın). Gerçek görüntü/etiket dosyaları git dışıdır (.gitignore).
+
+path: data/processed        # işlenmiş veri seti kök dizini
+train: train/images         # eğitim görüntüleri (etiketler: train/labels)
+val: val/images             # doğrulama görüntüleri
+test: test/images           # test görüntüleri
+
+# Sınıflar (indeks: ad) — configs/class_mapping.yaml ile aynı sıra
+names:
+  0: insan
+  1: hayvan
+  2: arac
+  3: silah
+  4: techizat
