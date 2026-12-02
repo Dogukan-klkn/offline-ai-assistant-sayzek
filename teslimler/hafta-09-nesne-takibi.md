@@ -102,7 +102,7 @@ Metrik kodu, sonucu elle hesaplanabilen yapay senaryolarla doğrulandı (mükemm
 
 ## 5. Sonuçlar
 
-> Tespit modeli: `fixed_v8s_nobirds` (hayvan mAP50 0,619). RTX 3050 Laptop (4 GB), imgsz 640.
+> Tespit modeli: `fixed_v8s_nobirds` (hayvan mAP50 0,619; adına rağmen BIRDSAI'li veriyle eğitildi, bkz. Bölüm 6). RTX 3050 Laptop (4 GB), imgsz 640.
 
 | Video | Değerlendirilen kare | MOTA | IDF1 | Recall | Precision | IDSW | MT / ML | Sayım (gerçek / takip) | FPS |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -134,7 +134,7 @@ Takibin kalitesi doğrudan tespit modeline bağlıdır. Bu nedenle 9. haftada ha
 | mAP50 | 0,546 | **0,617** |
 | Genel mAP50 | 0,803 | **0,833** |
 
-- **Ablasyon — BIRDSAI'siz veri seti** (`fixed_v8s_nobirds`): hayvan mAP50 0,619, genel mAP50 0,835; farkı yok. BIRDSAI farklı bir kamera, irtifa ve ortamdan geldiği ve katkısı olmadığı için veri seti sadeleştirildi. Hayvan verisi artık tamamen BAMBI.
+- **BIRDSAI ablasyonu — geçersiz, tekrarlanacak:** `fixed_v8s_nobirds` koşusunda BIRDSAI kaynak klasörü taşınmıştı, ancak `prepare_dataset.py` çıktı klasörünü temizlemediği için BIRDSAI görüntüleri işlenmiş veride kaldı. İki koşu (`fixed_v8s` ve `fixed_v8s_nobirds`) fiilen **aynı veriyle** eğitildi; hayvan mAP50 0,617 ↔ 0,619 farkı yalnız koşular arası rastgeleliği gösterir (≈ 0,002). Hata giderildi (çıktı klasörü artık her çalıştırmada temizleniyor); ablasyon, temizlenmiş veriyle yeniden yapılacak.
 - **Kontrol deneyi** (sırada): daha büyük model (`fixed_v8m`, danışman önerisi).
 
 ---
