@@ -37,7 +37,8 @@ label_map:
   motor: arac
   motorcycle: arac
   motorbike: arac
-  bicycle: arac
+  # bicycle eşlenmez (atılır): HIT-UAV'da çoğu park hâlinde bisiklet; termalde
+  # araca benzemez, araç sınıfını bulandırıyordu (sayzek_v3 kararı).
   vehicle: arac
   othervehicle: arac
   other vehicle: arac
