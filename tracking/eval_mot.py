@@ -23,7 +23,10 @@ GT HAZIRLAMA (bambi_mot ile, eğitim verisiyle aynı kurallar):
     değildir -> orada tespit yanlış alarmdır. --video verilirse siyah lens
     kenarına düşen gt kutuları da yok sayılır.
 
-Değerlendirme aralığı: gt'nin etiketli kare aralığı ∩ track.py'nin işlediği aralık.
+DEĞERLENDİRİLEN KARELER: BAMBI videoları bölüm bölüm etiketlidir; etiketsiz
+bölümlerdeki gerçek hayvanlar yanlış alarm sayılmasın diye yalnız en az bir gt
+izinin bulunduğu kareler değerlendirilir (--all-frames ile tüm aralık).
+Aralık: gt etiketli aralığı ∩ track.py'nin işlediği aralık.
 
 Kullanım (repo kökünden):
     python tracking/eval_mot.py \\
@@ -113,6 +116,14 @@ def is_dark(gray, box, dark: int = 8, max_frac: float = 0.5) -> bool:
     x, y, w, h = box
     patch = gray[int(y):int(y + h), int(x):int(x + w)]
     return patch.size == 0 or (patch < dark).mean() > max_frac
+
+
+def annotated_frames(tracks: Tracks, f0: int, f1: int) -> list[int]:
+    """En az bir gt izinin var olduğu kareler (BAMBI videoları bölüm bölüm etiketlidir)."""
+    covered = set()
+    for frames, _, _ in tracks.tracks.values():
+        covered.update(range(max(frames[0], f0), min(frames[-1], f1) + 1))
+    return sorted(covered)
 
 
 # ----------------------------------------------------------------- veri yükleme
@@ -277,6 +288,8 @@ def main() -> int:
                     help="Orijinal video; verilirse siyah kenardaki gt kutuları yok sayılır")
     ap.add_argument("--iou", type=float, default=0.5, help="Eşleşme IoU eşiği")
     ap.add_argument("--size", type=int, default=1024, help="Termal kare boyutu (piksel)")
+    ap.add_argument("--all-frames", action="store_true",
+                    help="Etiketsiz bölümler dahil tüm aralığı değerlendir (önerilmez)")
     args = ap.parse_args()
 
     pred_path, gt_path = Path(args.pred), Path(args.gt)
@@ -298,14 +311,19 @@ def main() -> int:
         print(f"[HATA] Takip edilen kareler ({summary['start']}..{summary['end']}) "
               f"etiketli aralıkla ({g0}..{g1}) örtüşmüyor.")
         return 1
-    frames = range(f0, f1 + 1)
+    if args.all_frames:
+        frames = list(range(f0, f1 + 1))
+    else:
+        frames = annotated_frames(tracks, f0, f1)
+    n_range = f1 - f0 + 1
 
     gt, ignore, _, n_border = load_gt(gt_path, frames, args.size,
                                       Path(args.video) if args.video else None)
     pred = load_pred(pred_path, names)
     m = evaluate(gt, ignore, pred, frames, args.iou)
 
-    # Sayım: aralıkta görünen gerçek nesneler vs takipçinin saydıkları
+    # Sayım: değerlendirilen karelerde görünen gerçek nesneler vs takipçinin
+    # aynı karelerde en az min_len kare gördüğü izler
     gt_count = Counter()
     seen = set()
     for f in frames:
@@ -313,10 +331,20 @@ def main() -> int:
             if gid not in seen:
                 seen.add(gid)
                 gt_count[cls] += 1
+    pred_len: Counter = Counter()
+    pred_cls: dict[int, Counter] = defaultdict(Counter)
+    for f in frames:
+        for pid, cls in zip(pred[f][0], pred[f][2]) if f in pred else ():
+            pred_len[pid] += 1
+            pred_cls[pid][cls] += 1
+    pred_count = Counter(pred_cls[p].most_common(1)[0][0]
+                         for p in pred_len if pred_len[p] >= summary["min_len"])
 
     print("\n================ TAKİP DEĞERLENDİRMESİ ================")
     print(f"Tahmin : {pred_path}\nGT     : {gt_path}")
-    print(f"Kareler: {f0}..{f1} ({len(frames)} kare) | IoU eşiği {args.iou}"
+    print(f"Kareler: {f0}..{f1} aralığında {len(frames)} / {n_range} kare değerlendirildi "
+          + ("(tümü)" if args.all_frames else "(yalnız etiketli bölümler)"))
+    print(f"IoU eşiği {args.iou}"
           + (f" | kenarda yok sayılan gt kutusu: {n_border}" if args.video else ""))
     print("-------------------------------------------------------")
     print(f"  MOTA   {m['MOTA']:7.3f}   (1 - (FN+FP+IDSW)/GT)")
@@ -327,16 +355,15 @@ def main() -> int:
     print(f"  Gerçek iz: {m['GT_izi']}  | çoğunlukla takip (MT): {m['MT']} "
           f"| çoğunlukla kaçan (ML): {m['ML']}")
     print("-------------------------------------------------------")
-    print("  Sayım (gerçek / takipçi):")
+    print(f"  Sayım, değerlendirilen karelerde (gerçek / takipçi, >= {summary['min_len']} kare):")
     for name, gcls in PRED_TO_GT.items():
-        print(f"    {name:7s}: {gt_count.get(gcls, 0)} / {summary['unique_counts'].get(name, 0)}")
-    if summary["start"] > g0 or summary["end"] < g1:
-        print("  [NOT] Takip tüm etiketli aralığı kapsamıyor; sayım kısmî aralık içindir.")
+        print(f"    {name:7s}: {gt_count.get(gcls, 0)} / {pred_count.get(gcls, 0)}")
     print("=======================================================")
 
     out = Path(str(pred_path).removesuffix("_mot.txt") + "_metrikler.json")
-    m.update({"kareler": [f0, f1], "iou": args.iou, "gt_sayim": dict(gt_count),
-              "takip_sayim": summary["unique_counts"]})
+    m.update({"aralik": [f0, f1], "degerlendirilen_kare": len(frames),
+              "yalniz_etiketli": not args.all_frames, "iou": args.iou,
+              "gt_sayim": dict(gt_count), "takip_sayim": dict(pred_count)})
     out.write_text(json.dumps(m, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
     print(f"[OK] Metrikler kaydedildi: {out}")
     return 0
