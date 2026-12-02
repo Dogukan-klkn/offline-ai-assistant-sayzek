@@ -12,13 +12,13 @@ hsv_v: 0.40       # parlaklık (termal kontrast çeşitliliği için ana araç)
 # --- Geometrik ---
 degrees: 5.0      # döndürme (±derece) — İHA açısı çeşitliliği
 translate: 0.10   # öteleme
-scale: 0.50       # ölçekleme (yakın/uzak hedef)
+scale: 0.25       # ölçekleme — küçük termal hayvanları daha da küçültmemek için düşürüldü (recall)
 shear: 2.0        # kesme
 perspective: 0.0  # perspektif (kapalı)
 flipud: 0.0       # dikey çevirme (kapalı — gökyüzü/zemin anlamı bozulmasın)
 fliplr: 0.5       # yatay çevirme
 
 # --- Birleştirme tabanlı ---
-mosaic: 1.0       # 4 görüntü birleştirme (küçük nesne tespitine katkı)
+mosaic: 0.7       # 4 görüntü birleştirme — minik nesneyi fazla küçültmemek için hafif kısıldı
 mixup: 0.10       # görüntü karıştırma
-copy_paste: 0.10  # nesne kopyala-yapıştır (az örnekli sınıfları dengeler)
+copy_paste: 0.35  # nesne kopyala-yapıştır — hayvan örnek yoğunluğunu artırmak için yükseltildi
