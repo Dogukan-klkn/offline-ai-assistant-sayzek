@@ -66,7 +66,7 @@ Bir iz **en az 10 karede** (~0,33 sn) görüldüyse sayılır. İzin sınıfı, 
 
 ```bash
 # Takip (video + MOT + özet üretir)
-python tracking/track.py --weights runs/detect/fixed_v8s/weights/best.pt \
+python tracking/track.py --weights runs/detect/fixed_v8s_nobirds/weights/best.pt \
     --source data/raw/bambi-full/test_videos/55_matched_processed.mp4 --device 0
 
 # Değerlendirme
@@ -85,6 +85,7 @@ BAMBI veri seti, videolar için **insan tarafından etiketlenmiş takip kimlikle
 - **Test videoları:** BAMBI'nin **resmî test bölmesinden** uçuş 55 (kızıl geyik + insan) ve uçuş 276 (yaban domuzu). İkisi de tespit modelinin eğitiminde **hiç kullanılmadı**.
 - **Gerçek etiketler:** Anahtar kareler arası doğrusal enterpolasyonla her kare için tamamlanır. Bu, BAMBI'nin resmî yöntemi ve eğitim verisiyle aynı kural.
 - **Eşleşme:** IoU ≥ 0,5 ve aynı sınıf.
+- **Değerlendirilen kareler:** Yalnız en az bir gerçek izin bulunduğu (etiketli) bölümler; bkz. Bölüm 5'teki not.
 - **Yok sayılan bölgeler:** 'Unknown' etiketli nesneler ve siyah lens kenarına düşen kutular doğru da yanlış da sayılmaz.
 
 | Metrik | Anlamı |
@@ -101,12 +102,21 @@ Metrik kodu, sonucu elle hesaplanabilen yapay senaryolarla doğrulandı (mükemm
 
 ## 5. Sonuçlar
 
-> Tespit modeli: `fixed_v8s` (hayvan mAP50 0,617). Takip sonuçları aşağıya işlenecek.
+> Tespit modeli: `fixed_v8s_nobirds` (hayvan mAP50 0,619). RTX 3050 Laptop (4 GB), imgsz 640.
 
-| Video | Kare | MOTA | IDF1 | IDSW | MT / ML | Sayım (gerçek / takip) | FPS |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 55 — kızıl geyik | | | | | | | |
-| 276 — yaban domuzu | | | | | | | |
+| Video | Değerlendirilen kare | MOTA | IDF1 | Recall | Precision | IDSW | MT / ML | Sayım (gerçek / takip) | FPS |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 276 — yaban domuzu | 2.906 | **0,539** | **0,724** | 0,745 | 0,785 | 16 | 19 / 9 (40 iz) | 40 / 55 | 29,7 |
+| 55 — kızıl geyik, karlı zemin | 2.843 | −0,137 | 0,253 | 0,239 | 0,391 | 20 | 4 / 28 iz içinde 19 ML | 27 / 51 | 32,7 |
+
+**Değerlendirme notu: BAMBI videoları bölüm bölüm etiketlidir.** Video 55'in 17.664 karesinin yalnız 2.843'ünde, video 276'nın 7.789 karesinin 2.906'sında etiketli iz vardır. Etiketsiz bölümlerde de gerçek hayvanlar görünür. Örneğin video 55'in 6300. karesinde model, etiketi olmayan ~10 geyiklik bir sürüyü doğru takip ediyor. Tüm kareler değerlendirilseydi bu doğru tespitler yanlış alarm sayılırdı (video 55'te ilk ölçümde MOTA −2,57 çıkmıştı). Bu yüzden ölçüm yalnız etiketli bölümlerde yapıldı; seyrek etiketli videolarda standart uygulama budur.
+
+**Yorum:**
+
+- **Takip katmanı iyi çalışıyor.** İki videoda da ID değişimi azdır: 16 ve 20, yani yaklaşık 10.000 eşleşmede 1–2 değişim. Video 276'da IDF1 0,72: bir hayvan, görüldüğü sürenin büyük kısmında aynı ID ile izleniyor.
+- **Darboğaz tespit.** Video 55, karla kaplı ve güneşte ısınmış beyaz lekelerle dolu bir zemin üzerinde çekilmiştir. Geyikler bu lekelere çok benzediği için tespit modeli onları büyük ölçüde kaçırıyor (recall 0,24). Örneğin 4900. karede sıralı yürüyen 8 geyiğin hiçbiri bulunamadı. Bu video, tespit hata analizinde de en zor test videosuydu. Bulunmayan nesneyi takipçi izleyemez.
+- **Sayım fazla çıkıyor.** Takipçi 40 gerçek domuz için 55 ID sayıyor. Uzun örtülmelerde (ağaç altı) aynı hayvan bazen yeni ID alıyor; ayrıca sıcak noktalardan gelen yanlış alarmlar da sayıma giriyor. İyileştirme yolları: `track_buffer` artırımı ve sayım için daha uzun asgari iz süresi.
+- **Hız gerçek zamanlıya yakın.** 1024×1024 termal kare üzerinde tespit + takip + çizim ~30 FPS. Hafta 10'da ONNX/INT8 ile hızlandırılacak.
 
 ---
 
@@ -124,7 +134,8 @@ Takibin kalitesi doğrudan tespit modeline bağlıdır. Bu nedenle 9. haftada ha
 | mAP50 | 0,546 | **0,617** |
 | Genel mAP50 | 0,803 | **0,833** |
 
-- **Kontrol deneyleri** (devam ediyor): BIRDSAI'siz veri seti (`fixed_v8s_nobirds`) ve daha büyük model (`fixed_v8m`, danışman önerisi).
+- **Ablasyon — BIRDSAI'siz veri seti** (`fixed_v8s_nobirds`): hayvan mAP50 0,619, genel mAP50 0,835; farkı yok. BIRDSAI farklı bir kamera, irtifa ve ortamdan geldiği ve katkısı olmadığı için veri seti sadeleştirildi. Hayvan verisi artık tamamen BAMBI.
+- **Kontrol deneyi** (sırada): daha büyük model (`fixed_v8m`, danışman önerisi).
 
 ---
 
