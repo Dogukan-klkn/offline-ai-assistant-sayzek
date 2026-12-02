@@ -206,7 +206,12 @@ def main() -> int:
                     tracks_now.append((tid, (int(x0), int(y0), int(x1), int(y1)), cls, conf))
 
             if not args.no_video or args.show:
-                counts = Counter(counted.values())
+                # Ekrandaki "toplam": sayılmış izler + şu an görünen izler
+                # (yeni iz min_len dolmadan da toplamda görünsün; aktif > toplam olmasın)
+                shown = dict(counted)
+                for tid, _, c, _ in tracks_now:
+                    shown.setdefault(tid, names[c])
+                counts = Counter(shown.values())
                 active = Counter(names[c] for _, _, c, _ in tracks_now)
                 vis = draw(frame.copy(), tracks_now, names, trails, counts, active, idx)
                 if not args.no_video:
