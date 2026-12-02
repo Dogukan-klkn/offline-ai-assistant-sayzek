@@ -72,6 +72,8 @@ def main() -> int:
     ap.add_argument("--project", default=None,
                     help="Çıktı klasörü (boş = ultralytics varsayılanı runs/detect)")
     ap.add_argument("--name", default="gorsel_asistan")
+    ap.add_argument("--seed", type=int, default=0,
+                    help="Rastgelelik tohumu (aynı deneyi farklı tohumla tekrarlamak için)")
     ap.add_argument("--resume", action="store_true",
                     help="Son kesintiye uğramış eğitimden devam et")
     args = ap.parse_args()
@@ -107,7 +109,7 @@ def main() -> int:
     print(f"  model   = {args.model}")
     print(f"  data    = {args.data}")
     print(f"  epochs  = {args.epochs}, imgsz = {args.imgsz}, batch = {args.batch}")
-    print(f"  device  = {args.device or 'otomatik'}\n")
+    print(f"  seed    = {args.seed}, device = {args.device or 'otomatik'}\n")
 
     train_kwargs = dict(
         data=str(data_path),
@@ -120,6 +122,7 @@ def main() -> int:
         fraction=args.fraction,
         name=args.name,
         resume=args.resume,
+        seed=args.seed,
         **aug,
     )
     if args.project:

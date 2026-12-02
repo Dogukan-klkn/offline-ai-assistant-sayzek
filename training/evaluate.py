@@ -15,6 +15,7 @@ Kullanım (repo kökünden):
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -45,6 +46,8 @@ def main() -> int:
                     help="NMS IoU eşiği")
     ap.add_argument("--name", default="degerlendirme",
                     help="Çıktı klasörü adı (runs/detect altında)")
+    ap.add_argument("--project", default=None,
+                    help="Çıktı üst klasörü (boş = runs/detect); Colab'da Drive yolu")
     args = ap.parse_args()
 
     # Bağımlılık kontrolü.
@@ -84,7 +87,7 @@ def main() -> int:
     print(f"  device  = {args.device or 'otomatik'}\n")
 
     model = YOLO(str(weights_path))
-    metrics = model.val(
+    val_kwargs = dict(
         data=str(data_path),
         split=args.split,
         imgsz=args.imgsz,
@@ -95,6 +98,9 @@ def main() -> int:
         plots=True,          # karışıklık matrisi + PR/F1 eğrileri
         name=args.name,
     )
+    if args.project:
+        val_kwargs["project"] = args.project
+    metrics = model.val(**val_kwargs)
 
     # --- Özet tablo: genel + sınıf bazında -------------------------------
     box = metrics.box
@@ -108,17 +114,25 @@ def main() -> int:
     print(f"  {'GENEL':<14}{box.mp:>8.3f}{box.mr:>8.3f}"
           f"{box.map50:>10.3f}{box.map:>12.3f}")
 
+    result = {"weights": str(weights_path), "data": str(data_path), "split": args.split,
+              "imgsz": args.imgsz,
+              "GENEL": {"P": box.mp, "R": box.mr, "mAP50": box.map50, "mAP50-95": box.map}}
     # Sınıf bazında (yalnızca test setinde örneği bulunan sınıflar).
     try:
         for i, class_idx in enumerate(box.ap_class_index):
             name = names.get(int(class_idx), str(class_idx))
             p, r, ap50, ap = box.class_result(i)
             print(f"  {name:<14}{p:>8.3f}{r:>8.3f}{ap50:>10.3f}{ap:>12.3f}")
+            result[name] = {"P": p, "R": r, "mAP50": ap50, "mAP50-95": ap}
     except Exception as exc:  # metrik API'si sürümle değişirse çökmesin
         print(f"  [UYARI] Sınıf bazında döküm alınamadı: {exc}")
 
     print("=" * 62)
-    print(f"\n[OK] Grafikler kaydedildi: {metrics.save_dir}")
+    out_json = Path(metrics.save_dir) / "sonuclar.json"
+    out_json.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=float),
+                        encoding="utf-8")
+    print(f"\n[OK] Sonuç tablosu: {out_json}")
+    print(f"[OK] Grafikler kaydedildi: {metrics.save_dir}")
     print("     (confusion_matrix.png, BoxPR_curve.png, BoxF1_curve.png ...)")
     return 0
 
