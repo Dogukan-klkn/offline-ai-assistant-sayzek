@@ -2,108 +2,86 @@
 
 **Proje:** Kapalı Ağda Çalışabilen Yapay Zekâ Destekli Görüntü Asistanı (Sayzek Bitirme Projesi)
 **İş Paketi No:** 6
-**Çıktı:** Eğitime hazır, etiketlenmiş veri seti (yeniden üretilebilir hat)
-**Tarih:** 2026-10-27
-**Branch:** `hafta-06-veri-hazirlama`
+**Çıktı:** Eğitime hazır, etiketlenmiş, dengeli termal/İHA veri seti (yeniden üretilebilir hat)
+**Son güncelleme:** 2026-11-18
 
 ---
 
 ## 1. Amaç
 
-Hafta 5'te envantere alınan açık kaynak termal/İHA veri setlerini; projenin **5 sınıflı şemasına** (insan, hayvan, araç, silah, teçhizat) eşleyerek birleştirmek, temizlemek ve **train/val/test** olarak bölerek eğitime hazır hâle getirmek.
+Açık kaynak **termal İHA** veri setlerini projenin sınıf şemasına eşleyip birleştirmek, temizlemek ve **train/val/test** olarak bölerek eğitime hazır hâle getirmek.
 
-> **Önemli ilke (temiz repo):** Gerçek görüntü/etiket dosyaları (GB mertebesinde) **GitHub'a yüklenmez**; `data/` dizini `.gitignore` ile dışlanmıştır. Depoya giren şey, veri setini **yeniden üretilebilir** kılan hattır: eşleştirme/bölme scripti ve yapılandırma dosyaları. Böylece aynı veri seti herhangi bir makinede script çalıştırılarak üretilebilir.
+> **Temiz repo ilkesi:** Gerçek görüntü/etiket dosyaları (GB mertebesinde) GitHub'a yüklenmez; `data/` altındaki veri klasörleri `.gitignore` ile dışlanır. Depoya yalnızca veri setini **yeniden üretilebilir** kılan scriptler ve yapılandırmalar girer.
 
 ---
 
-## 2. Üretilen Bileşenler
+## 2. Veri Kaynakları (Nihai)
+
+Proje tanımı gereği tüm veri **termal kamera + İHA (yukarıdan çekim)** domenindedir.
+
+| Kaynak | İçerik | Kullanılan sınıf |
+|--------|--------|------------------|
+| **HIT-UAV** | Yüksek irtifa termal İHA görüntüleri | insan, araç |
+| **BAMBI** | Nadir (tam tepeden) termal İHA, orman memelileri (geyik, karaca, yaban domuzu) | hayvan |
+
+**Hayvan verisi seçimi:** Hayvan sınıfı için önce BIRDSAI veri seti denendi. Ancak bu setteki hayvanlar çok yüksek irtifadan, sürü hâlinde ve birkaç piksel büyüklüğünde çekildiğinden model bunları güvenilir şekilde öğrenemedi. Bu nedenle aynı termal/İHA domeninde kalan, hayvanların daha iri ve ayırt edilebilir olduğu **BAMBI** seti tercih edildi.
+
+**Silah ve teçhizat:** Halka açık termal veri seti bulunmadığından ve bu nesneler İHA termal görüntüsünde belirgin ısı imzası taşımadığından **gelecek çalışma** olarak ayrılmıştır (bkz. Hafta 8, Bölüm 2).
+
+## 3. Üretilen Bileşenler
 
 | Dosya | İşlev |
 |-------|-------|
 | `configs/class_mapping.yaml` | Kaynak etiket adları → proje sınıfı eşleştirmesi |
-| `configs/dataset.yaml` | YOLO veri seti yapılandırması (5 sınıf, yollar) |
-| `configs/augmentation.yaml` | Augmentation hiperparametreleri (Hafta 7 eğitimi için) |
-| `training/prepare_dataset.py` | Derleme + eşleştirme + bölme hattı |
+| `configs/dataset.yaml` | YOLO veri seti yapılandırması (eğitimin okuduğu dosya) |
+| `configs/augmentation.yaml` | Augmentation hiperparametreleri (Hafta 7) |
+| `training/convert_bambi.py` | BAMBI → proje düzeni dönüştürücü |
+| `training/prepare_dataset.py` | Birleştirme + sınıf eşleştirme + bölme hattı |
 
-## 3. Sınıf Eşleştirme Stratejisi
+## 4. BAMBI Dönüştürme (`convert_bambi.py`)
 
-Farklı setlerin etiketleri projenin 5 sınıfına eşlenir. Örnekler:
+- BAMBI'nin termal görüntü üzerinde yapılmış YOLO etiketlerini okur.
+- **Yalnızca hayvan içeren kareleri** alır; boş arka plan karelerini atlar.
+- Tüm türleri tek **animal** sınıfında birleştirir (→ proje sınıfı **hayvan**).
+- BAMBI'nin kendi train/val/test bölmesini **korur** (aynı videonun kareleri farklı bölmelere düşmez, veri sızıntısı olmaz).
+- İsteğe bağlı `--stride` ile ardışık video karelerini seyreltebilir.
 
-| Kaynak etiket | Proje sınıfı |
-|---------------|--------------|
-| person, people, pedestrian, human | **insan** |
-| dog, cat, horse, cow, animal, bird | **hayvan** |
-| car, van, truck, bus, motorcycle, bicycle | **araç** |
-| weapon, gun, rifle, pistol | **silah** |
-| equipment, backpack, helmet, tent | **teçhizat** |
+## 5. Birleştirme Hattı (`prepare_dataset.py`)
 
-Haritada olmayan etiketler **atlanır** ve script tarafından raporlanır; böylece eksik eşleştirmeler görülüp `class_mapping.yaml`'a eklenebilir.
-
-## 4. Veri İşleme Hattı (`prepare_dataset.py`)
-
-**Beklenen girdi** (her kaynak set kendi klasöründe, YOLO formatında):
-```
-data/raw/<set_adi>/
-    images/        # .jpg/.png görüntüler
-    labels/        # YOLO .txt etiketleri (class cx cy w h, normalize)
-    classes.txt    # kaynak sınıf adları (sıralı)
-```
-
-**Yaptıkları:**
-1. Her kaynak setin `classes.txt`'sini okuyup kaynak indeks → ad çevrimini kurar.
-2. Her etiketi proje sınıfına **yeniden eşler** ve indeksini günceller.
-3. Eşleşen nesnesi olmayan görüntüleri **eler** (temizlik).
-4. Dosyaları **deterministik** (seed'e bağlı) olarak train/val/test'e böler.
-5. Setler arası ad çakışmasını önlemek için dosyaları `<set>__<ad>` olarak kopyalar.
-6. Sınıf/bölme bazında **özet** ve eşlenmeyen etiket raporu üretir.
-
-**Çıktı** (Ultralytics ile doğrudan eğitilebilir):
-```
-data/processed/
-    train/images, train/labels
-    val/images,   val/labels
-    test/images,  test/labels
-```
+1. `data/raw/` altındaki her kaynağın sınıf adlarını (`classes.txt` / `dataset.yaml`) okur.
+2. Etiketleri `class_mapping.yaml` ile proje sınıflarına **yeniden eşler**.
+3. Eşlenmeyen etiketleri atlar ve raporlar (ör. HIT-UAV `DontCare`: 148 kutu).
+4. Önceden bölünmüş setlerde mevcut bölmeyi korur; diğerlerini deterministik böler.
+5. Ad çakışmasını önlemek için dosyaları `<kaynak>__<ad>` olarak kopyalar.
 
 **Çalıştırma** (repo kökünden):
 ```bash
-pip install pyyaml
-python training/prepare_dataset.py --val 0.15 --test 0.15 --seed 42
+pip install ultralytics pyyaml
+python training/convert_bambi.py
+python training/prepare_dataset.py
 ```
 
-## 5. Augmentation Stratejisi
+## 6. Nihai Veri Seti
 
-Zenginleştirme, eğitim anında Ultralytics'e `configs/augmentation.yaml` ile verilir. Termal/İHA'ya uygun ölçülü değerler:
-- **Renk:** düşük `hsv_h/s`, orta `hsv_v` (termal kontrast çeşitliliği)
-- **Geometrik:** küçük `degrees`, `translate`, `scale`; yatay çevirme açık, dikey kapalı
-- **Birleştirme:** `mosaic` (küçük nesne), `mixup`, `copy_paste` (az örnekli silah/teçhizat sınıflarını dengeler)
+| Bölüm | Görüntü |
+|-------|---------|
+| train | 6.526 |
+| val | 342 |
+| test | 1.303 |
+| **Toplam** | **8.171** |
 
-## 6. Sınıf Dengesizliği Notu
+| Sınıf | Nesne sayısı | Kaynak |
+|-------|--------------|--------|
+| insan | 12.312 | HIT-UAV |
+| hayvan | 13.057 | BAMBI |
+| araç | 12.439 | HIT-UAV |
 
-Termal/İHA setlerinde **silah** ve **teçhizat** sınıfları zayıf temsil edilir. Alınan önlemler:
-- `copy_paste` ve `mixup` augmentation ile azınlık sınıf örneklerinin çoğaltılması.
-- Gerekirse ek açık kaynak silah/teçhizat setleriyle `class_mapping.yaml` üzerinden zenginleştirme.
-- Eğitimde (Hafta 7-8) sınıf bazlı metriklerin ayrı izlenmesi.
-
-## 7. Doğrulama
-
-Hat, sahte (sentetik) bir veri setiyle **uçtan uca test edilmiştir**:
-
-| Kontrol | Sonuç |
-|---------|-------|
-| `prepare_dataset.py` sözdizimi (`py_compile`) | Geçti |
-| Sınıf eşleştirme (person→insan, dog→hayvan, car→araç, weapon→silah) | Doğru |
-| train/val/test bölme ve klasör yapısı | Doğru (images+labels) |
-| Etiket indekslerinin yeniden yazımı | Doğru |
-| Özet + eşlenmeyen etiket raporu | Çalışıyor |
-| Repo temizliği (gerçek veri `data/` → git dışı) | Sağlandı |
-
-> Not: Bu ortamda gerçek veri setleri bulunmadığından doğrulama sentetik veriyle yapılmıştır. Hat, indirilen gerçek setlerle (FLIR, VisDrone, HIT-UAV) aynı şekilde çalışır.
+Üç aktif sınıf **dengeli** dağılmıştır (~12–13 bin nesne); sınıf dengesizliği kaynaklı bir sapma beklenmez.
 
 ---
 
-## 8. Sonraki Adım (Hafta 7)
+## 7. Sonraki Adım (Hafta 7)
 
-`configs/dataset.yaml` ve `configs/augmentation.yaml` kullanılarak YOLO modelinin transfer learning ile **eğitimi** yapılacaktır (`training/train.py`).
+Bu veri setiyle YOLOv8 modelinin transfer learning ile eğitimi (`training/train.py`).
 
 **Durum:** Tamamlandı.
