@@ -1,0 +1,22 @@
+# ByteTrack ayarları — Sayzek (termal İHA, nadir görüş)
+# Ultralytics varsayılanından (cfg/trackers/bytetrack.yaml) türetilmiştir.
+# Kullanım: python tracking/track.py --tracker configs/bytetrack.yaml ...
+#
+# ByteTrack'in fikri: tespitleri güven skoruna göre İKİ gruba ayırır.
+#   1. tur: yüksek skorlu tespitler (>= track_high_thresh) mevcut izlerle eşleşir.
+#   2. tur: eşleşmeyen izler, düşük skorlu tespitlerle (track_low_thresh..high)
+#      tekrar denenir. Ağaç altında yarı görünen hayvan düşük skor alır; bu tur
+#      sayesinde ID'si kopmaz.
+# Bu yüzden tespit eşiği (track.py --conf) track_low_thresh'ten büyük OLMAMALI.
+
+tracker_type: bytetrack
+
+track_high_thresh: 0.25   # 1. tur eşiği
+track_low_thresh: 0.10    # 2. tur alt sınırı (düşük skorlu tespitleri kurtarır)
+new_track_thresh: 0.30    # yeni ID açmak için gereken skor (varsayılan 0.25);
+                          # biraz yüksek tutuldu: tek karelik sıcak noktalar ID almasın
+track_buffer: 60          # kaybolan iz kaç kare bekletilir (~2 sn @ 30 fps);
+                          # varsayılan 30. Drone yavaş, hayvan ağaç altına girip
+                          # çıkıyor -> daha uzun bekleme ID kopmasını azaltır
+match_thresh: 0.8         # eşleştirme maliyet eşiği (1 - IoU), varsayılan
+fuse_score: true          # eşleştirmede IoU ile skoru birleştir
