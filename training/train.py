@@ -67,6 +67,8 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--patience", type=int, default=30,
                     help="Erken durdurma sabrı (epoch)")
+    ap.add_argument("--fraction", type=float, default=1.0,
+                    help="Eğitim verisinin kullanılacak oranı (hızlı test için <1.0)")
     ap.add_argument("--project", default=None,
                     help="Çıktı klasörü (boş = ultralytics varsayılanı runs/detect)")
     ap.add_argument("--name", default="gorsel_asistan")
@@ -115,6 +117,7 @@ def main() -> int:
         device=args.device,
         workers=args.workers,
         patience=args.patience,
+        fraction=args.fraction,
         name=args.name,
         resume=args.resume,
         **aug,

@@ -9,6 +9,8 @@ env/
 # Veri ve modeller (büyük dosyalar) — her konumda model ağırlıklarını dışla
 data/raw/
 data/processed/
+data/_disabled/
+data/*-download/
 *.pt
 *.onnx
 *.engine

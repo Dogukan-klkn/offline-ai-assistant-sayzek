@@ -39,6 +39,8 @@ label_map:
   motorbike: arac
   bicycle: arac
   vehicle: arac
+  othervehicle: arac
+  other vehicle: arac
   awning-tricycle: arac
   tricycle: arac
 
