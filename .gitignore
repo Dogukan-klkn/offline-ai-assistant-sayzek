@@ -37,3 +37,6 @@ Thumbs.db
 *.tmp
 runs/
 outputs/
+
+# Yerel çalışma planı (GitHub'a gitmez)
+ilerleme-plani.md
