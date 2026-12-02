@@ -12,7 +12,8 @@ Pillow==10.4.0
 
 # --- Nesne tespiti / takip ---
 ultralytics==8.3.0          # YOLO
-# ByteTrack, ultralytics içinde tracker olarak gelir
+lap>=0.5.12                 # ByteTrack eşleştirmesi (ultralytics tracker)
+imageio-ffmpeg>=0.5        # takip videosunu H.264 (her oynatıcıda açılır) yazmak için
 
 # --- Çıkarım / sıkıştırma (quantization) ---
 onnx==1.16.2
