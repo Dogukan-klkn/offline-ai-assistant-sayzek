@@ -75,7 +75,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0,
                     help="Rastgelelik tohumu (aynı deneyi farklı tohumla tekrarlamak için)")
     ap.add_argument("--resume", action="store_true",
-                    help="Son kesintiye uğramış eğitimden devam et")
+                    help="--model ile verilen last.pt'den devam et (diğer ayarlar checkpoint'ten)")
     args = ap.parse_args()
 
     # Bağımlılık kontrolü.
@@ -96,6 +96,15 @@ def main() -> int:
             print(f"[BİLGİ] Ultralytics veri kök dizini ayarlandı: {ROOT}")
     except Exception:
         pass
+
+    model = YOLO(args.model)
+
+    if args.resume:
+        # Devam ederken TÜM ayarlar checkpoint'ten gelir. Betiğin varsayılanlarını
+        # (data, batch, patience...) göndermek checkpoint değerlerini ezer.
+        print(f"\n[BİLGİ] Eğitime devam ediliyor: {args.model} (ayarlar checkpoint'ten)\n")
+        model.train(resume=True, device=args.device)
+        return copy_best(model)
 
     data_path = Path(args.data)
     if not data_path.exists():
@@ -121,16 +130,17 @@ def main() -> int:
         patience=args.patience,
         fraction=args.fraction,
         name=args.name,
-        resume=args.resume,
         seed=args.seed,
         **aug,
     )
     if args.project:
         train_kwargs["project"] = args.project
 
-    model = YOLO(args.model)
     model.train(**train_kwargs)
+    return copy_best(model)
 
+
+def copy_best(model) -> int:
     # En iyi ağırlıkları models/best.pt olarak kopyala.
     # save_dir'i trainer'dan al (project=None olsa bile güvenilir).
     save_dir = Path(model.trainer.save_dir)
