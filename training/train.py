@@ -100,6 +100,14 @@ def main() -> int:
     model = YOLO(args.model)
 
     if args.resume:
+        # Bitmiş eğitimin last.pt'sinde optimizer durumu silinir; Ultralytics
+        # bu durumda uyarıp coco8 ile SIFIRDAN eğitime başlar. Önce kontrol et.
+        import torch
+        ckpt = torch.load(args.model, map_location="cpu", weights_only=False)
+        if ckpt.get("optimizer") is None or ckpt.get("epoch", -1) < 0:
+            print(f"[HATA] {args.model} devam ettirilebilir değil: bu eğitim zaten bitmiş.")
+            print("       Yeni deney için --resume kullanmayın (Colab: 3. hücrede yeni RUN_NAME, sonra 5. hücre).")
+            return 1
         # Devam ederken TÜM ayarlar checkpoint'ten gelir. Betiğin varsayılanlarını
         # (data, batch, patience...) göndermek checkpoint değerlerini ezer.
         print(f"\n[BİLGİ] Eğitime devam ediliyor: {args.model} (ayarlar checkpoint'ten)\n")
