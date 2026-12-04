@@ -1,0 +1,158 @@
+"""
+API + hat uçtan uca testleri (sahte dedektör, sentetik video).
+
+`no_internet` fikstürü localhost dışına açılan her soket bağlantısını
+engeller: testler geçiyorsa sistem çalışma anında dış ağa ihtiyaç duymuyor demektir.
+"""
+from __future__ import annotations
+
+import json
+import socket
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.assistant.vlm import VLMClient
+from app.main import create_app
+from app.services.container import build_services
+
+from .conftest import BlobDetector
+
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+@pytest.fixture(autouse=True)
+def no_internet(monkeypatch):
+    real_connect = socket.socket.connect
+
+    def guarded(self, address):
+        host = address[0] if isinstance(address, tuple) else address
+        if host not in LOOPBACK:
+            raise AssertionError(f"Dış ağ bağlantısı denendi: {address}")
+        return real_connect(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded)
+
+
+class FakeVLM(VLMClient):
+    """Ollama yerine; gelen bağlamı kaydeder."""
+
+    def __init__(self, settings):
+        super().__init__(settings)
+        self.calls = []
+
+    def status(self):
+        return {"ok": True, "model": "sahte", "message": "hazır"}
+
+    def describe(self, question, frame, context):
+        self.calls.append((question, frame.shape, context))
+        return "Karlı bir arazide sıcak bir nesne görünüyor."
+
+
+@pytest.fixture
+def client(settings):
+    vlm = FakeVLM(settings.assistant)
+    svc = build_services(settings, detector_factory=BlobDetector, vlm=vlm)
+    with TestClient(create_app(services=svc)) as c:
+        c.vlm = vlm
+        yield c
+
+
+def _run_to_end(client, video):
+    r = client.post("/api/pipeline/start", json={"source": str(video)})
+    assert r.status_code == 200, r.text
+    for _ in range(200):
+        st = client.get("/api/pipeline/status").json()
+        if not st["running"]:
+            return st
+        time.sleep(0.05)
+    raise AssertionError("Hat bitmedi")
+
+
+def test_health_and_config(client):
+    h = client.get("/api/health").json()
+    assert h["status"] == "ok" and h["vlm"]["ok"]
+    cfg = client.get("/api/config").json()
+    names = [c["name"] for c in cfg["classes"]]
+    assert names == ["insan", "hayvan", "arac"]          # silah/teçhizat gizli
+
+
+def test_pipeline_end_to_end(client, video):
+    st = _run_to_end(client, video)
+    assert st["finished"] and st["error"] is None
+    assert st["totals"] == {"insan": 1, "arac": 1}
+
+    counts = client.get("/api/stats/counts", params={"minutes": 5}).json()["counts"]
+    assert counts == {"insan": 1, "hayvan": 0, "arac": 1}
+
+    kinds = [e["kind"] for e in client.get("/api/events").json()["events"]]
+    assert kinds.count("tespit") == 2
+    assert "bolge_ihlali" in kinds                     # yürüyen insan Bölge A'dan geçti
+
+    ts = client.get("/api/stats/timeseries", params={"minutes": 5, "bucket_s": 5}).json()
+    assert ts["points"] and ts["classes"] == ["insan", "hayvan", "arac"]
+
+
+def test_assistant_numeric_answers_come_from_db(client, video):
+    _run_to_end(client, video)
+    r = client.post("/api/assistant/query",
+                    json={"question": "Son 5 dakikada kaç araç geçti?"}).json()
+    assert r["source"] == "veritabani"
+    assert r["data"]["counts"] == {"arac": 1}
+    assert "1 araç" in r["answer"]
+    assert client.vlm.calls == []                      # sayısal soru VLM'e gitmedi
+
+    r = client.post("/api/assistant/query", json={"question": "Silah var mı?"}).json()
+    assert r["source"] == "sistem" and "gelecek çalışma" in r["answer"]
+
+
+def test_assistant_describe_uses_vlm_with_context(client, settings, tmp_path):
+    from .conftest import make_video
+    long_video = make_video(tmp_path / "uzun.mp4", frames=400)
+    client.post("/api/pipeline/start", json={"source": str(long_video)})
+    for _ in range(100):                               # izler onaylanana kadar bekle
+        live = client.app.state.services.pipeline.snapshot()
+        if live and any(t.confirmed for t in live.tracks):
+            break
+        time.sleep(0.05)
+    r = client.post("/api/assistant/query", json={"question": "Görüntüde ne var?"}).json()
+    client.post("/api/pipeline/stop")
+    assert r["source"] == "vlm"
+    question, shape, context = client.vlm.calls[0]
+    assert "insan" in context and "araç" in context
+
+
+def test_vlm_down_gives_clear_message(settings, video):
+    svc = build_services(settings, detector_factory=BlobDetector)   # gerçek istemci, kapalı port
+    with TestClient(create_app(services=svc)) as c:
+        assert "Ollama" in c.get("/api/health").json()["vlm"]["message"]
+
+
+def test_bad_source(client, tmp_path):
+    r = client.post("/api/pipeline/start", json={"source": str(tmp_path / "yok.mp4")})
+    assert r.status_code == 400 and "bulunamadı" in r.json()["detail"]
+
+
+def test_websocket_stream(client, tmp_path):
+    from .conftest import make_video
+    long_video = make_video(tmp_path / "uzun.mp4", frames=300)
+    with client.websocket_connect("/api/live") as ws:
+        first = json.loads(ws.receive_text())
+        assert first["type"] == "status"
+        client.post("/api/pipeline/start", json={"source": str(long_video)})
+        meta = json.loads(ws.receive_text())
+        while meta["type"] != "frame":
+            assert meta.get("running", True), f"hat kare göndermeden durdu: {meta}"
+            meta = json.loads(ws.receive_text())
+        jpeg = ws.receive_bytes()
+        assert jpeg[:2] == b"\xff\xd8"                   # JPEG başlığı
+        assert {"tracks", "active", "totals", "events", "fps"} <= meta.keys()
+        if meta["tracks"]:
+            assert all(0 <= v <= 1 for v in meta["tracks"][0]["box"])
+    client.post("/api/pipeline/stop")
+
+
+def test_enhance_toggle(client):
+    assert client.put("/api/pipeline/enhance", json={"enabled": True}).json() == {"enhance": True}
+    assert client.get("/api/pipeline/status").json()["enhance"] is True

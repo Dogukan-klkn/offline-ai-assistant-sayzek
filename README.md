@@ -19,12 +19,17 @@ offline-ai-assistant-sayzek/
 ├── backend/            # FastAPI backend + ML servisleri
 │   ├── app/
 │   │   ├── main.py         # Uygulama giriş noktası
+│   │   ├── config.py       # Ayarlar (configs/app.yaml + .env)
+│   │   ├── api/            # REST + WebSocket uçları
+│   │   ├── services/       # Çıkarım hattı, yayın, servis kurulumu
 │   │   ├── detection/      # YOLO nesne tespiti
 │   │   ├── tracking/       # ByteTrack takip
 │   │   ├── enhance/        # Görüntü iyileştirme
 │   │   ├── rules/          # Kural motoru
 │   │   ├── assistant/      # VLM asistan
-│   │   └── db/             # Yerel veritabanı
+│   │   └── db/             # Yerel veritabanı (SQLite)
+│   ├── tests/              # pytest
+│   ├── run.py              # Başlatıcı (API + panel)
 │   └── requirements.txt
 ├── frontend/           # React + Vite arayüz
 ├── training/           # Eğitim, değerlendirme, quantization scriptleri
@@ -35,32 +40,61 @@ offline-ai-assistant-sayzek/
 └── is-plani.md         # 12 haftalık iş planı
 ```
 
-## Kurulum (Geliştirme)
+## Kurulum (bir kez, internetli makinede)
 
-### Backend
-```bash
-cd backend
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# Linux/Mac:
-# source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-Backend: http://localhost:8000 — sağlık kontrolü: `GET /health`
+Gereken yazılım: Python 3.13, Node.js 20+, NVIDIA sürücüsü (CUDA 12), [Ollama](https://ollama.com).
 
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
+```powershell
+# 1) PyTorch (CUDA 12.4) ve backend bağımlılıkları
+pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
+pip install -r backend/requirements.txt
+
+# 2) Panel bağımlılıkları ve derleme (frontend/dist üretilir)
+cd frontend; npm install; npm run build; cd ..
+
+# 3) VLM modeli (yerel Ollama'ya bir kez indirilir, ~1,9 GB)
+ollama pull qwen3-vl:2b-instruct
+
+# 4) Makineye özel ayarlar (isteğe bağlı)
+Copy-Item .env.example .env
 ```
-Panel: http://localhost:5173
+
+Bu adımlardan sonra internet gerekmez. Kapalı ağdaki makineye taşımak için Python
+paketleri (`pip download -r backend/requirements.txt -d paketler/`), `frontend/dist/`
+klasörü ve Ollama model klasörü (`%USERPROFILE%\.ollama\models`) kopyalanır.
+
+### Gereken model ve veri dosyaları (git'e girmez)
+
+| Dosya | Yer | Not |
+|---|---|---|
+| Tespit modeli (`.pt` veya `.onnx`) | `models/best.pt` | Başka yol: `.env` → `SAYZEK__MODEL__PATH` |
+| VLM | Ollama deposu | `ollama pull qwen3-vl:2b-instruct` |
+| Örnek test videosu | `data/raw/bambi-full/test_videos/276_matched_processed.mp4` | BAMBI video 276 (yaban domuzu); başka video: `SAYZEK__SOURCE__URI` |
+
+## Çalıştırma
+
+```powershell
+python backend/run.py
+```
+
+Panel: http://127.0.0.1:8000 — API belgeleri: http://127.0.0.1:8000/docs
+
+Panelde **Başlat** ile hat çalışır. Model, kaynak, eşikler, ilgi bölgeleri ve VLM ayarları
+`configs/app.yaml` dosyasındadır; makineye özel değerler `.env` ile ezilir.
+Ollama arka planda çalışmıyorsa önce `ollama serve` başlatılır; VLM olmadan da hat,
+sayımlar ve sayısal sorular çalışır.
+
+### Geliştirme
+
+```powershell
+python backend/run.py                    # 1. terminal: API (8000)
+cd frontend; npm run dev                 # 2. terminal: panel, anında yenileme (5173)
+cd backend; python -m pytest             # testler
+```
 
 ## Durum
 
-Proje iş planına göre geliştirilmektedir. İlk 5 haftanın çıktıları `teslimler/` klasöründedir.
+Proje iş planına göre geliştirilmektedir. Haftalık çıktılar `teslimler/` klasöründedir.
 
 ## Notlar
 

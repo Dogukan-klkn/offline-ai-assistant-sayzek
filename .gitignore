@@ -33,6 +33,16 @@ frontend/.vite/
 .DS_Store
 Thumbs.db
 
+# Yerel olay veritabanı (backend)
+backend/var/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Pytest
+.pytest_cache/
+
 # Loglar ve geçici
 *.log
 *.tmp
