@@ -1,70 +1,55 @@
 """
 FastAPI uygulama giriş noktası.
 
-Bu iskelet; sağlık kontrolü, temel REST uçları ve WebSocket canlı akış
-uç noktasının yapısını tanımlar. Modüllerin gerçek mantığı ilerleyen
-iş paketlerinde (Hafta 6+) doldurulacaktır.
+Uçlar /api altında; derlenmiş panel (frontend/dist) varsa kök adresten sunulur.
+Böylece tek süreç hem API'yi hem paneli verir.
 """
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi.staticfiles import StaticFiles
 
 from . import __version__
+from .api import live, routes
+from .config import ROOT, Settings, load_settings
+from .services.container import Services, build_services
 
-app = FastAPI(
-    title="Kapalı Ağ Görüntü Asistanı",
-    version=__version__,
-    description="Offline çalışan yapay zekâ destekli görüntü analizi ve karar destek API'si.",
-)
-
-# Geliştirme sırasında React panelinin erişimi için CORS.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+log = logging.getLogger("sayzek")
+FRONTEND_DIST = ROOT / "frontend" / "dist"
 
 
-# ----------------------------- Veri modelleri -----------------------------
-class AssistantQuery(BaseModel):
-    """Kullanıcının doğal dil sorgusu."""
-    question: str
+def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
+    settings = settings or (services.settings if services else load_settings())
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        svc = services or build_services(settings)
+        svc.broadcaster.bind(asyncio.get_running_loop())
+        app.state.services = svc
+        if settings.source.autostart:
+            try:
+                svc.pipeline.start()
+            except Exception as e:  # açılış yine de sürsün; hata panelde görünür
+                log.error("Hat otomatik başlatılamadı: %s", e)
+        try:
+            yield
+        finally:
+            svc.close()
 
-class AssistantResponse(BaseModel):
-    answer: str
-
-
-# ------------------------------- Uç noktalar ------------------------------
-@app.get("/health")
-def health() -> dict:
-    """Servisin ayakta olup olmadığını döndürür."""
-    return {"status": "ok", "version": __version__}
-
-
-@app.get("/metrics")
-def metrics() -> dict:
-    """Anlık metrikler (iskelet). Gerçek değerler kural motorundan gelecek."""
-    return {"total_detections": 0, "by_class": {}, "fps": 0.0}
-
-
-@app.post("/assistant/query", response_model=AssistantResponse)
-def assistant_query(query: AssistantQuery) -> AssistantResponse:
-    """
-    Doğal dil sorusunu alır ve yanıt döndürür (iskelet).
-    Gerçek yanıt, Hafta 11'de VLM asistanı entegre edildiğinde üretilecektir.
-    """
-    return AssistantResponse(answer=f"(iskelet) Soru alındı: {query.question}")
-
-
-@app.websocket("/live")
-async def live(ws: WebSocket) -> None:
-    """Anotasyonlu kare + olay akışı (iskelet)."""
-    await ws.accept()
-    try:
-        while True:
-            # İlerleyen iş paketlerinde: işlenmiş kareler/olaylar yayınlanacak.
-            await ws.receive_text()
-    except WebSocketDisconnect:
-        pass
+    app = FastAPI(title="Sayzek — Kapalı Ağ Görüntü Asistanı", version=__version__,
+                  description="Offline görüntü analizi ve karar destek API'si.",
+                  lifespan=lifespan)
+    # Geliştirmede Vite sunucusu (5173) farklı kökenden erişir.
+    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173",
+                                                      "http://127.0.0.1:5173"],
+                       allow_methods=["*"], allow_headers=["*"])
+    app.include_router(routes.router)
+    app.include_router(live.router)
+    if FRONTEND_DIST.exists():
+        app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="panel")
+    return app

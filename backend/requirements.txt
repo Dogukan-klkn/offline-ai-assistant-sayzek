@@ -1,32 +1,30 @@
-# --- Çekirdek / API ---
-fastapi==0.115.0
-uvicorn[standard]==0.30.6
-pydantic==2.9.2
-websockets==13.1
-python-multipart==0.0.12
+# Python 3.13 ile sınandı. Kurulum: pip install -r backend/requirements.txt
+# PyTorch (CUDA) ayrı kurulur, bkz. README: "Kurulum".
+
+# --- API ---
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+httpx==0.28.1               # Ollama (yerel VLM) istemcisi + API testleri
+python-dotenv==1.2.4
+PyYAML==6.0.2
 
 # --- Görüntü işleme ---
-opencv-python==4.10.0.84
-numpy==1.26.4
-Pillow==10.4.0
+opencv-python==5.0.0.93
+numpy==2.3.5
 
 # --- Nesne tespiti / takip ---
-ultralytics==8.3.0          # YOLO
-lap>=0.5.12                 # ByteTrack eşleştirmesi (ultralytics tracker)
-imageio-ffmpeg>=0.5        # takip videosunu H.264 (her oynatıcıda açılır) yazmak için
+ultralytics==8.4.183        # modeller bu sürümle eğitiliyor; değiştirmeyin
+lap==0.5.14                 # ByteTrack eşleştirmesi
+imageio-ffmpeg==0.8.2       # tracking/track.py: H.264 video yazımı
 
-# --- Çıkarım / sıkıştırma (quantization) ---
-onnx==1.16.2
-onnxruntime-gpu==1.19.2     # GPU yoksa: onnxruntime==1.19.2
+# --- ONNX modeli için (son model .onnx olabilir) ---
+onnx==1.23.2
+onnxruntime-gpu==1.32.0     # GPU yoksa: onnxruntime
 
-# --- Veritabanı ---
-duckdb==1.1.1
-# SQLite Python standart kütüphanesindedir (ek kurulum gerektirmez)
+# --- VLM asistanı ---
+# Python paketi gerekmez: Ollama (https://ollama.com) ayrıca kurulur, model bir kez
+# `ollama pull` ile indirilir; backend yalnız localhost'taki Ollama'ya bağlanır.
 
-# --- VLM asistanı (offline) ---
-# Model çalıştırma motoru kuruluma göre eklenecek:
-# llama-cpp-python==0.3.1   # GGUF quantize VLM için
-# transformers==4.45.0      # Qwen2-VL/LLaVA için (alternatif)
-
-# --- Yardımcı ---
-python-dotenv==1.0.1
+# --- Test ---
+pytest==9.2.0

@@ -1,0 +1,73 @@
+# Sayzek uygulama ayarları (backend + panel)
+#
+# Göreli yollar repo köküne göredir. Makineye özel değerler .env ile ezilebilir:
+#   SAYZEK__<BÖLÜM>__<ANAHTAR>=değer      örn. SAYZEK__MODEL__PATH=models/son_model.onnx
+# Bkz. .env.example
+
+model:
+  path: models/best.pt        # .pt veya .onnx (son model diğer oturumdan gelecek)
+  imgsz: 640
+  conf: 0.10                  # ByteTrack'in 2. turu için düşük tutulur (bkz. bytetrack.yaml)
+  iou: 0.7                    # NMS IoU eşiği
+  device: "0"                 # "0" = ilk GPU, "cpu" = işlemci
+  half: true                  # GPU'da FP16 çıkarım (.pt modelinde)
+
+classes:
+  # Modelde kayıtlı ama verisi olmayan sınıflar: tespit edilse de süzülür,
+  # panelde ve sayımlarda görünmez (gelecek çalışma).
+  hidden: [silah, techizat]
+
+tracking:
+  config: configs/bytetrack.yaml
+  min_len: 10                 # bir iz en az bu kadar karede görülünce "sayılır" (hafta 9 kuralı)
+
+source:
+  uri: data/raw/bambi-full/test_videos/276_matched_processed.mp4   # dosya yolu, kamera no ("0") veya rtsp://
+  start_frame: 2500            # video dosyasında başlangıç karesi (276: domuzlar ~2600'de)
+  crop: auto                  # auto: 2:1 BAMBI videosunda sol (termal) yarıyı al; none | left
+  realtime: true              # video dosyasını kaynak FPS'iyle oynat (zaman pencereli sorgular anlamlı olsun)
+  loop: false                 # dosya bitince başa sar
+  autostart: false            # backend açılınca hattı kendiliğinden başlat
+
+enhance:
+  enabled: false              # varsayılan KAPALI; panelden açılıp kapatılabilir
+  clahe_clip: 2.0             # CLAHE kontrast sınırı
+  clahe_grid: 8               # CLAHE karo sayısı (grid x grid)
+  denoise: median             # median (0,9 ms) | bilateral (~15 ms, kenar korur) | none
+
+stream:
+  fps: 15                     # panele gönderilen kare hızı (çıkarım tam hızda sürer)
+  jpeg_quality: 70
+  max_width: 960              # gönderilen karenin en büyük genişliği
+
+rules:
+  # Yeni onaylanan bir iz, güveni bu eşiğin üstündeyse "tespit" olayı üretir.
+  class_thresholds: {insan: 0.40, hayvan: 0.40, arac: 0.40}
+  # Aynı anda görünen nesne sayısı bu değere ulaşınca "yoğunluk" uyarısı.
+  density: {insan: 8, hayvan: 12, arac: 8}
+  # Öncelik puanı = sınıf ağırlığı x güven x (ROI içindeyse roi_factor)
+  priority_weights: {insan: 1.0, arac: 0.8, hayvan: 0.5}
+  roi_factor: 1.5
+  cooldown_s: 30              # aynı uyarı (sınıf/bölge) en sık bu aralıkla tekrarlanır
+  # İlgi bölgeleri: köşeler karenin genişlik/yüksekliğine göre 0..1 aralığında.
+  rois:
+    - name: Bölge A
+      level: warning          # info | warning | critical
+      classes: [insan, arac]
+      polygon: [[0.35, 0.35], [0.65, 0.35], [0.65, 0.65], [0.35, 0.65]]
+
+db:
+  path: backend/var/sayzek.db
+  store_detections: true      # kare bazında tespit kaydı (yalnız sayılmış izler)
+
+assistant:
+  ollama_url: http://127.0.0.1:11434   # yerel Ollama sunucusu (internet gerekmez)
+  model: qwen3-vl:2b-instruct   # düşünme kipsiz sürüm (varsayılan etiket her yanıtta uzun "düşünüyor")
+  num_gpu: -1                 # -1: GPU (Ollama karar verir); 0: tamamen CPU (yanıt ~5x yavaş)
+  keep_alive: 5m              # yanıttan sonra model bellekte ne kadar kalsın ("0" = hemen boşalt)
+  timeout_s: 180
+  image_size: 768             # VLM'e gönderilen karenin uzun kenarı
+
+server:
+  host: 127.0.0.1
+  port: 8000

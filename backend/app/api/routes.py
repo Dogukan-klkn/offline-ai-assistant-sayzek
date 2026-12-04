@@ -1,0 +1,123 @@
+"""REST uçları (/api/...)."""
+from __future__ import annotations
+
+import time
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
+
+from .. import __version__
+from ..detection.detector import ModelLoadError
+from ..rules.engine import CLASS_LABELS
+from ..services.container import Services
+from ..services.pipeline import PipelineBusy, SourceError
+from ..tracking.tracker import TrackerConfigError
+
+router = APIRouter(prefix="/api")
+
+
+def services(request: Request) -> Services:
+    return request.app.state.services
+
+
+class StartRequest(BaseModel):
+    source: str | None = Field(None, description="Dosya yolu, kamera no veya rtsp://; boş = ayardaki")
+
+
+class EnhanceRequest(BaseModel):
+    enabled: bool
+
+
+class QueryRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+
+
+class QueryResponse(BaseModel):
+    answer: str
+    source: str
+    data: dict
+    elapsed_s: float
+
+
+@router.get("/health")
+def health(svc: Services = Depends(services)) -> dict:
+    model_path = svc.settings.resolve(svc.settings.model.path)
+    return {
+        "status": "ok", "version": __version__,
+        "model": {"path": str(model_path), "exists": model_path.exists()},
+        "vlm": svc.vlm.status(),
+        "pipeline": svc.pipeline.status(),
+    }
+
+
+@router.get("/config")
+def config(svc: Services = Depends(services)) -> dict:
+    s = svc.settings
+    classes = svc.pipeline.visible_classes()
+    return {
+        "classes": [{"name": c, "label": CLASS_LABELS.get(c, c)} for c in classes],
+        "rois": [r.model_dump() for r in s.rules.rois],
+        "default_source": s.source.uri,
+        "stream_fps": s.stream.fps,
+        "vlm_model": s.assistant.model,
+    }
+
+
+@router.get("/pipeline/status")
+def pipeline_status(svc: Services = Depends(services)) -> dict:
+    return svc.pipeline.status()
+
+
+@router.post("/pipeline/start")
+async def pipeline_start(req: StartRequest, svc: Services = Depends(services)) -> dict:
+    try:
+        # Model ilk seferde yüklenir (birkaç saniye): olay döngüsünü bloklamasın.
+        return await run_in_threadpool(svc.pipeline.start, req.source)
+    except PipelineBusy as e:
+        raise HTTPException(409, str(e)) from e
+    except (SourceError, ModelLoadError, TrackerConfigError) as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/pipeline/stop")
+async def pipeline_stop(svc: Services = Depends(services)) -> dict:
+    return await run_in_threadpool(svc.pipeline.stop)
+
+
+@router.put("/pipeline/enhance")
+def pipeline_enhance(req: EnhanceRequest, svc: Services = Depends(services)) -> dict:
+    svc.pipeline.set_enhance(req.enabled)
+    return {"enhance": req.enabled}
+
+
+@router.get("/stats/counts")
+def stats_counts(minutes: float | None = Query(None, gt=0),
+                 svc: Services = Depends(services)) -> dict:
+    since = time.time() - minutes * 60 if minutes else None
+    counts = svc.db.count_tracks(since=since)
+    return {"minutes": minutes,
+            "counts": {c: counts.get(c, 0) for c in svc.pipeline.visible_classes()}}
+
+
+@router.get("/stats/timeseries")
+def stats_timeseries(minutes: float = Query(10, gt=0, le=24 * 60),
+                     bucket_s: float = Query(10, ge=1, le=3600),
+                     svc: Services = Depends(services)) -> dict:
+    return {"bucket_s": bucket_s, "classes": svc.pipeline.visible_classes(),
+            "points": svc.db.timeseries(time.time() - minutes * 60, bucket_s)}
+
+
+@router.get("/events")
+def events(limit: int = Query(50, ge=1, le=500), minutes: float | None = Query(None, gt=0),
+           svc: Services = Depends(services)) -> dict:
+    since = time.time() - minutes * 60 if minutes else None
+    return {"events": svc.db.recent_events(limit=limit, since=since)}
+
+
+@router.post("/assistant/query", response_model=QueryResponse)
+def assistant_query(req: QueryRequest, svc: Services = Depends(services)) -> QueryResponse:
+    # Senkron uç: FastAPI iş parçacığı havuzunda çalıştırır (VLM birkaç saniye sürebilir).
+    ans = svc.assistant.ask(req.question)
+    return QueryResponse(answer=ans.answer, source=ans.source, data=ans.data,
+                         elapsed_s=ans.elapsed_s)
