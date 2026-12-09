@@ -13,8 +13,11 @@ tracker_type: bytetrack
 
 track_high_thresh: 0.25   # 1. tur eşiği
 track_low_thresh: 0.10    # 2. tur alt sınırı (düşük skorlu tespitleri kurtarır)
-new_track_thresh: 0.30    # yeni ID açmak için gereken skor (varsayılan 0.25);
-                          # biraz yüksek tutuldu: tek karelik sıcak noktalar ID almasın
+new_track_thresh: 0.60    # yeni ID açmak için gereken skor (varsayılan 0.25).
+                          # 2026-12-09 taraması (v3_v8s_1024, video 55+276): 0.30 -> 0.60
+                          # karlı zemindeki sahte izleri keser (55: MOTA -0.04 -> 0.32,
+                          # sahte araç izi 65 -> 9); 0.70'te 276 recall'u düşüyor.
+                          # Var olan izler 2. turda düşük skorla devam ettiği için recall az etkilenir.
 track_buffer: 60          # kaybolan iz kaç kare bekletilir (~2 sn @ 30 fps);
                           # varsayılan 30. Drone yavaş, hayvan ağaç altına girip
                           # çıkıyor -> daha uzun bekleme ID kopmasını azaltır
