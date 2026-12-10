@@ -1,5 +1,5 @@
 """
-Gerçek modelle deneme (models/best.pt ve BAMBI test videosu yerelde varsa).
+Gerçek modelle deneme (ayardaki model ve BAMBI test videosu yerelde varsa).
 
 Bu dosyalar git'e girmez; yoksa testler atlanır.
 """
