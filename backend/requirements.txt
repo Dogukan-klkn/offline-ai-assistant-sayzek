@@ -20,7 +20,8 @@ imageio-ffmpeg==0.8.2       # tracking/track.py: H.264 video yazımı
 
 # --- ONNX modeli için (son model .onnx olabilir) ---
 onnx==1.23.2
-onnxruntime-gpu==1.32.0     # GPU yoksa: onnxruntime
+onnxruntime-gpu==1.22.0     # CUDA 12 / cuDNN 9 (torch cu124 ile uyumlu); 1.32 CUDA 13 istediği için GPU'da açılmadı. GPU yoksa: onnxruntime
+onnxslim==0.1.99            # training/quantize.py: ONNX dışa aktarmada grafik sadeleştirme
 
 # --- VLM asistanı ---
 # Python paketi gerekmez: Ollama (https://ollama.com) ayrıca kurulur, model bir kez

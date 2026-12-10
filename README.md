@@ -67,7 +67,7 @@ klasörü ve Ollama model klasörü (`%USERPROFILE%\.ollama\models`) kopyalanır
 
 | Dosya | Yer | Not |
 |---|---|---|
-| Tespit modeli (`.pt` veya `.onnx`) | `models/v3_v8s_1024_s0.pt` (son model, imgsz 1024) | Başka yol: `.env` → `SAYZEK__MODEL__PATH` |
+| Tespit modeli (`.pt` veya `.onnx`) | `models/v3_v8s_1024_s0.pt` (son model, imgsz 1024) | Başka yol: `.env` → `SAYZEK__MODEL__PATH`. ONNX üretmek için: `python training/quantize.py export` (bkz. hafta 10) |
 | VLM | Ollama deposu | `ollama pull qwen3-vl:2b-instruct` |
 | Örnek test videosu | `data/raw/bambi-full/test_videos/276_matched_processed.mp4` | BAMBI video 276 (yaban domuzu); başka video: `SAYZEK__SOURCE__URI` |
 
