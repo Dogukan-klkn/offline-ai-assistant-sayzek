@@ -3,7 +3,7 @@
 **Proje:** Kapalı Ağda Çalışabilen Yapay Zekâ Destekli Görüntü Asistanı (Sayzek Bitirme Projesi)
 **İş Paketi No:** 12
 **Çıktı:** React karar destek paneli, uçtan uca çalışan sistem, kapalı ağ testi
-**Son güncelleme:** 2026-12-05
+**Son güncelleme:** 2026-12-10
 
 ---
 
@@ -54,7 +54,7 @@ Tek sayfalık bir React (Vite) uygulamasıdır. Derlenmiş hâli (`frontend/dist
 
 ## 3. Uçtan Uca Deneme
 
-**Düzen:** Tespit modeli `models/best.pt` (eski laptop modeli); video BAMBI 276 (yaban domuzu, 1024×1024 termal), kare 2500'den başlayarak; VLM Qwen3-VL 2B Instruct (Ollama); RTX 3050 Laptop (4 GB), prizde, performans modu.
+**Düzen:** Tespit modeli `models/best.pt` (eski laptop modeli; son modelle ölçümler için bkz. Bölüm 5); video BAMBI 276 (yaban domuzu, 1024×1024 termal), kare 2500'den başlayarak; VLM Qwen3-VL 2B Instruct (Ollama); RTX 3050 Laptop (4 GB), prizde, performans modu.
 
 **Akış:** Sunucu başlatıldı. Panelden hat çalıştırıldı, iyileştirme açılıp kapatıldı, asistana sayısal, olay, betimleme ve gizli sınıf soruları soruldu, hat durduruldu. Aynı akış bir betikle WebSocket ve REST üzerinden de ölçüldü (sayılar hafta 11, Bölüm 7).
 
@@ -102,7 +102,7 @@ Gerekenlerin tamamı yerelde durur: Python paketleri, derlenmiş panel (`fronten
 
 ## 5. Bilinen Sınırlılıklar
 
-- **Tespit modeli geçici.** Ölçümler eski laptop modeliyle yapıldı. Diğer oturumda eğitilen son model geldiğinde yalnız `SAYZEK__MODEL__PATH` (ve 1024 çözünürlüklü modelde `SAYZEK__MODEL__IMGSZ`) değişir; FPS yeniden ölçülecek.
+- **Ölçümler eski modelle yapıldı.** Bu belgedeki deneme ve demo eski laptop modeliyle (`best.pt`, imgsz 640) yapıldı. Faz 5'te son model (`models/v3_v8s_1024_s0.pt`, imgsz 1024) `configs/app.yaml` üzerinden takıldı; kod değişmedi. Son modelle uçtan uca hız: gerçek zamanlı 29,8 FPS, kapasite ~35 FPS; ONNX FP16 ile 30,0 / 36,4 FPS (Hafta 10, Bölüm 5.2). Sayım kalitesi için güncel takip sonuçları Hafta 9'dadır.
 - **Sayımlar takipçinin ID kopmasına duyarlı.** Ayrıntı: hafta 9 ve hafta 11, Bölüm 10.
 - **Olaylar oturumlar arası birikir.** Panelin uyarı listesi ve asistanın "son uyarılar" yanıtı, zaman penceresi verilmezse tüm kayıtlı oturumların olaylarını sayar (demoda "Toplam 298 olay"). Sayım kartları ise yalnız çalışan oturumu gösterir. Belirli bir aralık için soru zaman ifadesiyle sorulmalı ("son 10 dakikadaki uyarılar").
 - **ROI düzenleme.** İlgi bölgeleri ayar dosyasından okunur; panelden çizilerek değiştirilemez.
@@ -111,4 +111,4 @@ Gerekenlerin tamamı yerelde durur: Python paketleri, derlenmiş panel (`fronten
 
 ## 6. Sonuç
 
-İş planındaki uçtan uca zincirin (veri girişi → iyileştirme → tespit → takip → kural motoru → veritabanı → asistan → panel) tamamı çalışır durumdadır. Sistem tek komutla açılır, internet olmadan çalışır ve 4 GB'lık laptop GPU'sunda tespit ile VLM'i birlikte taşıyarak 15 FPS hedefinin üstünde kalır. Kalan iş, son tespit modelinin takılıp ölçümlerin onunla tekrarlanması ve tez yazımıdır.
+İş planındaki uçtan uca zincirin (veri girişi → iyileştirme → tespit → takip → kural motoru → veritabanı → asistan → panel) tamamı çalışır durumdadır. Sistem tek komutla açılır, internet olmadan çalışır ve 4 GB'lık laptop GPU'sunda tespit ile VLM'i birlikte taşıyarak 15 FPS hedefinin üstünde kalır. Son tespit modeli de takılıp ölçüldü (Hafta 10); kalan iş tez yazımıdır.

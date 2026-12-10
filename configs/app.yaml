@@ -5,8 +5,8 @@
 # Bkz. .env.example
 
 model:
-  path: models/best.pt        # .pt veya .onnx (son model diğer oturumdan gelecek)
-  imgsz: 640
+  path: models/v3_v8s_1024_s0.pt   # son model (YOLOv8s, sayzek_v3); .onnx da olur (bkz. hafta 10)
+  imgsz: 1024                 # model 1024 ile eğitildi; farklı değer doğruluğu düşürür
   conf: 0.10                  # ByteTrack'in 2. turu için düşük tutulur (bkz. bytetrack.yaml)
   iou: 0.7                    # NMS IoU eşiği
   device: "0"                 # "0" = ilk GPU, "cpu" = işlemci

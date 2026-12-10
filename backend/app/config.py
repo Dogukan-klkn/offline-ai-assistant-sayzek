@@ -27,7 +27,7 @@ class ConfigError(RuntimeError):
 
 class ModelSettings(BaseModel):
     path: Path
-    imgsz: int = 640
+    imgsz: int = 1024
     conf: float = Field(0.10, ge=0, le=1)
     iou: float = Field(0.7, ge=0, le=1)
     device: str = "0"

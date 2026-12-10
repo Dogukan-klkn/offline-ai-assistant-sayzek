@@ -3,7 +3,7 @@
 **Proje:** Kapalı Ağda Çalışabilen Yapay Zekâ Destekli Görüntü Asistanı (Sayzek Bitirme Projesi)
 **İş Paketi No:** 11 (+ hafta 10'un görüntü iyileştirme modülü)
 **Çıktı:** Çalışan backend servisi (FastAPI), kural motoru, yerel olay veritabanı, offline VLM asistanı
-**Son güncelleme:** 2026-12-04
+**Son güncelleme:** 2026-12-10 (Faz 5 notları)
 
 ---
 
@@ -191,13 +191,15 @@ Sayımlardaki fazlalık (ör. 1 dakikada 30 hayvan, toplam 3 insan) asistandan d
 - **Fazla sayım:** Hafta 9'da da görüldüğü gibi, uzun örtülmelerde aynı hayvan yeni bir ID alabiliyor. Video 276'da gerçekte 40 domuz varken takipçi 55 iz saymıştı.
 - **"İnsan" sayımları:** Video 276'nın etiketlerinde yalnız yaban domuzu vardır, insan yoktur. İnsan sayımları, eski modelin sıcak noktaları insan sanmasından kaynaklanıyor.
 
-Asistan, veritabanındaki kaydı doğru ve tutarlı aktarıyor. Sayımın kalitesi, son model ve hafta 10'daki takip iyileştirmeleriyle (BoT-SORT + kamera hareketi telafisi) artacak.
+Asistan, veritabanındaki kaydı doğru ve tutarlı aktarıyor. Sayımın kalitesi takip tarafına bağlıdır. Son model ve yeni ByteTrack eşiğiyle (`new_track_thresh` 0,60) video 276'da sayım 40 gerçek / 47 takibe indi (Hafta 9, Bölüm 5). BoT-SORT + kamera hareketi telafisi denenmedi, gelecek çalışma olarak kaldı.
 
 **VLM'in sınırı:** 2 milyar parametreli model termal görüntüde genel sahneyi (orman, açıklık, yol yok) tarif edebiliyor, ancak ayrıntıda zayıf. Bir denemede sahnede olmayan "göl ve dalga" betimledi. Bu yüzden VLM yalnız betimleme için kullanılıyor; karar için gereken sayısal bilgi her zaman veritabanından geliyor. Daha büyük bir model (Qwen3-VL 4B) 4 GB'a YOLO ile birlikte sığmıyor; ancak CPU'ya kısmi aktarımla ve daha yavaş yanıtla denenebilir.
 
 ---
 
 ## 7. Performans (uçtan uca, gerçek model)
+
+> **Not (Faz 5):** Bu bölüm eski modelle ölçüldü. Son modelle (`v3_v8s_1024_s0`, imgsz 1024) tekrarlanan ölçüm Hafta 10, Bölüm 5.2'dedir: gerçek zamanlı oynatmada 29,8 FPS, kapasite ~35 FPS (`.pt` FP16), ONNX FP16 ile 30,0 / 36,4 FPS.
 
 Koşullar: tespit modeli `models/best.pt` (eski laptop modeli, imgsz 640, FP16); video 276 (1024×1024 termal), kare 2500'den başlayarak; RTX 3050 Laptop, prizde. Ölçüm, çalışan sunucuya WebSocket ile bağlanılarak yapıldı.
 
@@ -255,17 +257,17 @@ VLM kapalıyken de hat, sayımlar ve sayısal sorular çalışmaya devam eder.
   - betimleme sorusunun VLM'e tespit bağlamıyla gittiği;
   - WebSocket'ten JPEG ve normalize kutuların geldiği;
   - hatalı kaynakta anlaşılır hata dönmesi.
-- **Gerçek model:** `models/best.pt` ve video 276 yerelde varsa, 40 karede onaylı iz oluştuğu sınanır; dosyalar yoksa test atlanır.
+- **Gerçek model:** ayardaki model (son sürümde `models/v3_v8s_1024_s0.pt`) ve video 276 yerelde varsa, 40 karede onaylı iz oluştuğu sınanır; dosyalar yoksa test atlanır.
 - **Kapalı ağ güvencesi:** Tüm API testleri, localhost dışına açılan her soket bağlantısını hataya çeviren bir fikstürle çalışır. Testlerin geçmesi, uygulamanın (Ultralytics dahil) çalışma anında dış ağa bağlanmaya çalışmadığını gösterir. Ultralytics'in çevrimiçi denetimleri ve otomatik paket kurulumu ayrıca kapatıldı (`YOLO_OFFLINE`, `YOLO_AUTOINSTALL`).
 
 ---
 
 ## 10. Bilinen Sınırlılıklar
 
-- **Sayım takipçinin ID kopmasına duyarlı.** Aynı hayvan uzun örtülmeden sonra yeni ID alırsa iki kez sayılır (hafta 9: 40 gerçek / 55 sayım).
+- **Sayım takipçinin ID kopmasına duyarlı.** Aynı hayvan uzun örtülmeden sonra yeni ID alırsa iki kez sayılır (hafta 9, son ayarla: 40 gerçek / 47 sayım; ilk ayarla 55).
 - **Olay sınıfı iz boyunca değişebilir.** Olay anındaki sınıf kaydedilir. Bir iz ilk karelerde "insan" oylanıp sonra "hayvan"a dönerse, ilk anda üretilmiş "insan bölge ihlali" olayı kayıtta kalır.
 - **VLM ayrıntıda güvenilir değil.** Betimleme destek amaçlıdır; sayı ve karar verisi veritabanından gelir.
-- **Model geçici.** Bu haftanın tüm ölçümleri eski laptop modeliyle yapıldı. Son model (ONNX olabilir) geldiğinde ayar dosyasında yolu değiştirmek yeterli; FPS ölçümü tekrarlanacak.
+- **Bu haftanın ölçümleri eski laptop modeliyle yapıldı** (`best.pt`, imgsz 640). Son model (`v3_v8s_1024_s0.pt`, imgsz 1024) Faz 5'te ayar dosyasından takıldı; onunla tekrarlanan uçtan uca hız ölçümü Hafta 10 belgesindedir. Bölüm 6–7'deki sayılar eski modele aittir.
 
 ---
 
