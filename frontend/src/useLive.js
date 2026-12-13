@@ -12,7 +12,7 @@ export function useLive() {
   const [frame, setFrame] = useState(null);     // { meta, bitmap }
   const [events, setEvents] = useState([]);     // akıştan gelen yeni olaylar (en yeni başta)
   const pendingMeta = useRef(null);
-  const lastFrame = useRef(null);
+  const drawnFrame = useRef(null);
 
   useEffect(() => {
     let ws;
@@ -44,10 +44,7 @@ export function useLive() {
         pendingMeta.current = null;
         if (!meta) return;
         const next = { meta, bitmap: await createImageBitmap(msg.data) };
-        const prev = lastFrame.current;
-        lastFrame.current = next;
         setFrame(next);
-        prev?.bitmap.close(); // önceki kare çizildi; belleği bırak
       };
     };
 
@@ -58,6 +55,14 @@ export function useLive() {
       ws?.close();
     };
   }, []);
+
+  // Önceki kare ancak yenisi çizildikten sonra kapatılır (alt bileşen etkileri önce çalışır).
+  // setFrame'in hemen ardından kapatmak, henüz çizilmemiş kareyi boşaltıp paneli çökertiyordu.
+  useEffect(() => {
+    const prev = drawnFrame.current;
+    drawnFrame.current = frame;
+    if (prev && prev !== frame) prev.bitmap.close();
+  }, [frame]);
 
   return { connected, status, frame, events };
 }
