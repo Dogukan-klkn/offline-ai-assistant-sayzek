@@ -51,3 +51,9 @@ outputs/
 
 # Yerel çalışma planı (GitHub'a gitmez)
 ilerleme-plani.md
+
+# Canlı demo klipleri (yerel, büyük dosyalar)
+data/demo/
+
+# Kişisel sunum notu (depoya girmez)
+SUNUM-REHBERI.md

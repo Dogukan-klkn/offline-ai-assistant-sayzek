@@ -22,9 +22,12 @@ Proje tanımı gereği tüm veri **termal kamera + İHA (yukarıdan çekim)** do
 | Kaynak | İçerik | Kullanılan sınıf |
 |--------|--------|------------------|
 | **HIT-UAV** | Yüksek irtifa termal İHA görüntüleri | insan, araç |
-| **BAMBI** | Nadir (tam tepeden) termal İHA, orman memelileri (geyik, karaca, yaban domuzu) | hayvan |
+| **BAMBI** | Nadir (tam tepeden) termal İHA, orman memelileri (geyik, karaca, yaban domuzu); ek uçuşlar (BAMBI ek) dahil | hayvan |
+| **BIRDSAI** | Termal İHA, Afrika savanı hayvanları (küçük, yüksek irtifa) | hayvan |
 
-**Hayvan verisi seçimi:** Hayvan sınıfı için önce BIRDSAI veri seti denendi. Ancak bu setteki hayvanlar çok yüksek irtifadan, sürü hâlinde ve birkaç piksel büyüklüğünde çekildiğinden model bunları güvenilir şekilde öğrenemedi. Bu nedenle aynı termal/İHA domeninde kalan, hayvanların daha iri ve ayırt edilebilir olduğu **BAMBI** seti tercih edildi.
+**Hayvan verisi seçimi:** Hayvan sınıfı için önce BIRDSAI veri seti denendi. Bu setteki hayvanlar çok yüksek irtifadan, sürü hâlinde ve birkaç piksel büyüklüğünde çekildiğinden model başta bunları güvenilir öğrenemedi ve BIRDSAI zayıf bulundu. Ana hayvan verisi olarak aynı termal/İHA domeninde kalan, hayvanların daha iri ve ayırt edilebilir olduğu **BAMBI** seti seçildi.
+
+> **Not (sonradan düzeltildi):** BIRDSAI'nin zarar verdiğini gösteren ilk karşılaştırma geçersizdi. `training/prepare_dataset.py` çıktı klasörünü temizlemiyordu. Bu yüzden çıkarılması gereken BIRDSAI dosyaları veride kalmıştı. Doğru yapılan yeniden denemede (`v3_v8s_1024_nobirds_s0`) BIRDSAI'yi çıkarmak sonucu iyileştirmedi: hayvan mAP50 0,700 (BIRDSAI'siz) ve 0,722 (BIRDSAI'li); araç 0,819 ve 0,849; insan 0,793 ve 0,801. Bu nedenle BIRDSAI, ek hayvan çeşitliliği olarak **nihai veride kalmıştır**.
 
 **Silah ve teçhizat:** Halka açık termal veri seti bulunmadığından ve bu nesneler İHA termal görüntüsünde belirgin ısı imzası taşımadığından **gelecek çalışma** olarak ayrılmıştır (bkz. Hafta 8, Bölüm 2).
 
@@ -61,22 +64,24 @@ python training/convert_bambi.py
 python training/prepare_dataset.py
 ```
 
-## 6. Nihai Veri Seti
+## 6. Nihai Veri Seti (`sayzek_v3`)
 
-| Bölüm | Görüntü |
-|-------|---------|
-| train | 6.526 |
-| val | 342 |
-| test | 1.303 |
-| **Toplam** | **8.171** |
+| Bölüm | Görüntü | Kaynak dağılımı |
+|-------|---------|-----------------|
+| train | 7.371 | BAMBI 3.903 + BAMBI ek 932 + BIRDSAI 634 + HIT-UAV 1.902 |
+| val | 988 | BAMBI 663 + BIRDSAI 44 + HIT-UAV 281 |
+| test | 1.320 | BAMBI 732 + HIT-UAV 588 |
+| **Toplam** | **9.679** | |
 
-| Sınıf | Nesne sayısı | Kaynak |
-|-------|--------------|--------|
-| insan | 12.312 | HIT-UAV |
-| hayvan | 13.057 | BAMBI |
-| araç | 12.439 | HIT-UAV |
+Test kümesinin parmak izi (md5): `8605445231cd99ea61ea2eaa7a9f0230`. Test kümesinde BIRDSAI yoktur.
 
-Üç aktif sınıf **dengeli** dağılmıştır (~12–13 bin nesne); sınıf dengesizliği kaynaklı bir sapma beklenmez.
+| Bölüm | İnsan | Hayvan | Araç |
+|-------|-------|--------|------|
+| train | 9.510 | 28.248 | 5.171 |
+| val | 1.268 | 2.843 | 357 |
+| test | 1.865 | 4.219 | 1.931 |
+
+Hayvan nesneleri ağırlıktadır (BAMBI etiketlerinin tamamlanmasıyla). Eski sürümün (6.526 / 342 / 1.303 görüntü, BIRDSAI'siz) sayıları geçersizdir.
 
 ---
 

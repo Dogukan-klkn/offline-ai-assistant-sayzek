@@ -94,7 +94,7 @@ Demo 23:52–00:05 arasında, dört ayrı hat oturumuyla yapıldı (veritabanın
 
 ![Ağ erişimi kapalı: Test-NetConnection başarısız](gorseller/hafta-12-ag-kapali.png)
 
-![İnternetsiz demoda panel: video 276, 9 domuz takip ediliyor, sayısal sorular veritabanından yanıtlanıyor](gorseller/hafta-12-panel.png)
+![Panel: son model (v3_v8s_1024_s0, imgsz 1024), video 276, 8 yaban domuzu ID'li ve Bölge A içinde takip ediliyor, ~30 FPS; asistan "Şu an kadrajda 9 hayvan görünüyor." ve "Son 1 dakika içinde 10 hayvan görüldü" yanıtlarını veritabanından veriyor](gorseller/hafta-12-panel.png)
 
 Gerekenlerin tamamı yerelde durur: Python paketleri, derlenmiş panel (`frontend/dist`), tespit modeli (`models/`), VLM ağırlıkları (Ollama'nın yerel deposu), test videosu. Başka bir kapalı ağ makinesine kurulum adımları README'dedir.
 

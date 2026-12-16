@@ -78,6 +78,14 @@ def test_health_and_config(client):
     assert names == ["insan", "hayvan", "arac"]          # silah/teçhizat gizli
 
 
+def test_timeseries_only_covers_current_run(client, video):
+    # Hat hiç başlatılmadıysa grafik boş: eski oturumların kayıtları gösterilmez.
+    ts = client.get("/api/stats/timeseries", params={"minutes": 5, "bucket_s": 5}).json()
+    assert ts["points"] == []
+    _run_to_end(client, video)
+    assert client.get("/api/stats/timeseries", params={"minutes": 5, "bucket_s": 5}).json()["points"]
+
+
 def test_pipeline_end_to_end(client, video):
     st = _run_to_end(client, video)
     assert st["finished"] and st["error"] is None

@@ -152,6 +152,8 @@ class Pipeline:
         self._lock = threading.Lock()
         self._state = _State()
         self._live: LiveView | None = None
+        # Son Başlat'ın zamanı; durdurulunca da korunur (panel grafiği son çalıştırmayı gösterir).
+        self.run_started: float | None = None
 
     # ------------------------------ yükleme ------------------------------
     def _default_detector(self) -> Detector:
@@ -190,6 +192,7 @@ class Pipeline:
             if not isinstance(cap_arg, int) and self.settings.source.start_frame:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, self.settings.source.start_frame)
             self._stop.clear()
+            self.run_started = time.time()
             self._state = _State(running=True, source=uri,
                                  src_fps=cap.get(cv2.CAP_PROP_FPS) or 30.0)
             self._thread = threading.Thread(target=self._run, args=(cap, detector, isinstance(cap_arg, int)),

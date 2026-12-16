@@ -104,8 +104,10 @@ def stats_counts(minutes: float | None = Query(None, gt=0),
 def stats_timeseries(minutes: float = Query(10, gt=0, le=24 * 60),
                      bucket_s: float = Query(10, ge=1, le=3600),
                      svc: Services = Depends(services)) -> dict:
-    return {"bucket_s": bucket_s, "classes": svc.pipeline.visible_classes(),
-            "points": svc.db.timeseries(time.time() - minutes * 60, bucket_s)}
+    # Yalnız son Başlat'tan bu yana: önceki oturumların kayıtları panel grafiğine karışmaz.
+    started = svc.pipeline.run_started
+    points = [] if started is None else svc.db.timeseries(max(time.time() - minutes * 60, started), bucket_s)
+    return {"bucket_s": bucket_s, "classes": svc.pipeline.visible_classes(), "points": points}
 
 
 @router.get("/events")
