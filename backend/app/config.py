@@ -43,9 +43,18 @@ class TrackingSettings(BaseModel):
     min_len: int = Field(10, ge=1)
 
 
+class SourcePreset(BaseModel):
+    """Panelde tek tıkla seçilen hazır kaynak (ör. canlı demo videoları)."""
+    name: str
+    uri: str
+    start_frame: int = Field(0, ge=0)
+    note: str = ""
+
+
 class SourceSettings(BaseModel):
     uri: str
     start_frame: int = Field(0, ge=0)
+    presets: list[SourcePreset] = []
     crop: Literal["auto", "none", "left"] = "auto"
     realtime: bool = True
     loop: bool = False

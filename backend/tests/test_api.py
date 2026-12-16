@@ -114,6 +114,18 @@ def test_counts_only_cover_current_run(client, video):
     assert client.get("/api/events").json()["events"]
 
 
+def test_presets_listed_only_if_file_exists(client, video):
+    from app.config import SourcePreset
+    client.app.state.services.settings.source.presets = [
+        SourcePreset(name="var", uri=str(video), start_frame=3),
+        SourcePreset(name="yok", uri="data/demo/olmayan.mp4"),
+    ]
+    presets = client.get("/api/config").json()["presets"]
+    assert [p["name"] for p in presets] == ["var"] and presets[0]["start_frame"] == 3
+    r = client.post("/api/pipeline/start", json={"source": str(video), "start_frame": 3})
+    assert r.status_code == 200, r.text
+
+
 def test_pipeline_end_to_end(client, video):
     st = _run_to_end(client, video)
     assert st["finished"] and st["error"] is None

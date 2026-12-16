@@ -173,7 +173,7 @@ class Pipeline:
         return [c for c in ("insan", "hayvan", "arac") if c not in hidden]
 
     # ------------------------------ kontrol ------------------------------
-    def start(self, source: str | None = None) -> dict:
+    def start(self, source: str | None = None, start_frame: int | None = None) -> dict:
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
                 raise PipelineBusy("Hat zaten çalışıyor; önce durdurun.")
@@ -189,8 +189,9 @@ class Pipeline:
             cap = cv2.VideoCapture(cap_arg)
             if not cap.isOpened():
                 raise SourceError(f"Kaynak açılamadı: {uri}")
-            if not isinstance(cap_arg, int) and self.settings.source.start_frame:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, self.settings.source.start_frame)
+            first = self.settings.source.start_frame if start_frame is None else start_frame
+            if not isinstance(cap_arg, int) and first:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, first)
             self._stop.clear()
             self.run_started = time.time()
             self._state = _State(running=True, source=uri,

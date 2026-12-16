@@ -28,6 +28,21 @@ source:
   realtime: true              # video dosyasını kaynak FPS'iyle oynat (zaman pencereli sorgular anlamlı olsun)
   loop: false                 # dosya bitince başa sar
   autostart: false            # backend açılınca hattı kendiliğinden başlat
+  # Panelde tek tıkla seçilen hazır kaynaklar (canlı demo). Hepsi test setinden: eğitimde görülmedi.
+  # Dosyası bu makinede olmayan panelde gösterilmez. data/demo klipleri git'e girmez.
+  presets:
+    - name: Yaban domuzu (BAMBI 276)
+      uri: data/demo/276_domuz.mp4
+      note: Hayvan tespiti, kalıcı ID, sayım, bölge uyarısı
+    - name: İnsan (HIT-UAV gece)
+      uri: data/demo/hituav_insan.mp4
+      note: HIT-UAV test görüntüleri; her görüntü 2,5 sn
+    - name: Araç (HIT-UAV gece)
+      uri: data/demo/hituav_arac.mp4
+      note: HIT-UAV test görüntüleri; ilk yarıda yayalar da var
+    - name: Geyik, karlı zemin (BAMBI 55)
+      uri: data/demo/55_geyik_kar.mp4
+      note: Zor sahne
 
 enhance:
   enabled: false              # varsayılan KAPALI; panelden açılıp kapatılabilir

@@ -75,3 +75,5 @@ button.primary { background: #2563eb; border-color: #2563eb; }
 .src-veritabani { background: #14532d; color: #bbf7d0; }
 .src-vlm { background: #1e3a8a; color: #bfdbfe; }
 .src-hata { background: #7f1d1d; color: #fecaca; }
+.presets { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip.active { background: #2563eb; border-color: #2563eb; color: #fff; }
