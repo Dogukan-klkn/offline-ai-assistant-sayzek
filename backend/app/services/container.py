@@ -34,5 +34,6 @@ def build_services(settings: Settings,
     broadcaster = Broadcaster()
     pipeline = Pipeline(settings, db, broadcaster, detector_factory)
     vlm = vlm or VLMClient(settings.assistant)
-    assistant = AssistantService(db, vlm, pipeline.visible_classes, pipeline.snapshot)
+    assistant = AssistantService(db, vlm, pipeline.visible_classes, pipeline.snapshot,
+                                 lambda: pipeline.run_started)
     return Services(settings, db, broadcaster, pipeline, vlm, assistant)

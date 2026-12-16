@@ -57,11 +57,13 @@ def fmt_duration(seconds: float) -> str:
 
 class AssistantService:
     def __init__(self, db: Database, vlm: VLMClient, visible_classes: Callable[[], list[str]],
-                 live: Callable[[], LiveView | None]) -> None:
+                 live: Callable[[], LiveView | None],
+                 run_started: Callable[[], float | None] = lambda: None) -> None:
         self.db = db
         self.vlm = vlm
         self._visible = visible_classes
         self._live = live
+        self._run_started = run_started    # son Başlat zamanı: olay soruları buna bağlanır
 
     def ask(self, question: str) -> Answer:
         t0 = time.perf_counter()
@@ -104,6 +106,9 @@ class AssistantService:
 
     def _events(self, it: Intent) -> Answer:
         since = time.time() - it.window_s if it.scope == "window" else None
+        started = self._run_started()
+        if started is not None:            # önceki çalıştırmaların olayları karışmasın
+            since = started if since is None else max(since, started)
         events = self.db.recent_events(limit=5, since=since)
         totals = self.db.count_events(since=since)
         if not events:
@@ -111,7 +116,8 @@ class AssistantService:
         kinds = {"tespit": "tespit", "bolge_ihlali": "bölge ihlali", "yogunluk": "yoğunluk"}
         summary = ", ".join(f"{n} {kinds.get(k, k)}" for k, n in totals.items())
         latest = "; ".join(e["message"] for e in events[:3])
-        return Answer(f"Toplam {sum(totals.values())} olay ({summary}). Son olaylar: {latest}.",
+        where = "Bu çalıştırmada toplam" if started is not None else "Toplam"
+        return Answer(f"{where} {sum(totals.values())} olay ({summary}). Son olaylar: {latest}.",
                       "veritabani", {"totals": totals, "events": events})
 
     # ----------------------------- görsel ------------------------------
