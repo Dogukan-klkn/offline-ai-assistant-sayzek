@@ -34,12 +34,12 @@ source:
     - name: Yaban domuzu (BAMBI 276)
       uri: data/demo/276_domuz.mp4
       note: Hayvan tespiti, kalıcı ID, sayım, bölge uyarısı
-    - name: İnsan (HIT-UAV gece)
+    - name: İnsan (HIT-UAV gece, tepeden)
       uri: data/demo/hituav_insan.mp4
-      note: HIT-UAV test görüntüleri; her görüntü 2,5 sn
-    - name: Araç (HIT-UAV gece)
+      note: HIT-UAV test görüntüleri, gece 100–110 m; her görüntü 2,5 sn
+    - name: Araç (HIT-UAV otopark)
       uri: data/demo/hituav_arac.mp4
-      note: HIT-UAV test görüntüleri; ilk yarıda yayalar da var
+      note: HIT-UAV test görüntüleri, gündüz/gece 60–90 m; her görüntü 2,5 sn
     - name: Geyik, karlı zemin (BAMBI 55)
       uri: data/demo/55_geyik_kar.mp4
       note: Zor sahne
