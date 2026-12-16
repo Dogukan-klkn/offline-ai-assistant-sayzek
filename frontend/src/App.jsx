@@ -45,12 +45,20 @@ export default function App() {
   const events = useMemo(() => [...live.events, ...storedEvents].slice(0, 100), [live.events, storedEvents]);
 
   // Yeni çalıştırma: uyarılar listesi yalnız bu çalıştırmanın olaylarını gösterir.
-  const startRun = async () => {
-    const r = await api.start(source);
+  const startRun = async (uri = source, startFrame = null) => {
+    const r = await api.start(uri, startFrame);
     setStoredEvents([]);
     live.clearEvents();
     return r;
   };
+
+  // Hazır kaynak: çalışan hattı durdurup seçilen videoyu tek tıkla başlatır.
+  const switchTo = (p) =>
+    act(async () => {
+      if (running) await api.stop();
+      setSource(p.uri);
+      return startRun(p.uri, p.start_frame);
+    });
 
   const act = async (fn) => {
     setBusy(true);
@@ -95,7 +103,7 @@ export default function App() {
         {running ? (
           <button disabled={busy} onClick={() => act(api.stop)}>Durdur</button>
         ) : (
-          <button className="primary" disabled={busy} onClick={() => act(startRun)}>
+          <button className="primary" disabled={busy} onClick={() => act(() => startRun())}>
             {busy ? "Başlatılıyor…" : "Başlat"}
           </button>
         )}
@@ -107,6 +115,18 @@ export default function App() {
         {status?.error && <span className="err">{status.error}</span>}
         {error && <span className="err pre">{error}</span>}
         {health && !health.vlm.ok && <span className="warn">{health.vlm.message}</span>}
+        {config.presets?.length > 0 && (
+          <div className="presets">
+            <span className="muted">Demo:</span>
+            {config.presets.map((p) => (
+              <button key={p.uri} title={p.note} disabled={busy}
+                      className={`chip${status?.running && status.source === p.uri ? " active" : ""}`}
+                      onClick={() => switchTo(p)}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <main className="grid">

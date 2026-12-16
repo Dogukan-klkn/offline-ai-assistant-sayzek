@@ -17,7 +17,8 @@ async function request(method, path, body) {
 export const api = {
   health: () => request("GET", "/health"),
   config: () => request("GET", "/config"),
-  start: (source) => request("POST", "/pipeline/start", { source: source || null }),
+  start: (source, startFrame = null) =>
+    request("POST", "/pipeline/start", { source: source || null, start_frame: startFrame }),
   stop: () => request("POST", "/pipeline/stop"),
   setEnhance: (enabled) => request("PUT", "/pipeline/enhance", { enabled }),
   events: (limit = 50) => request("GET", `/events?limit=${limit}`),

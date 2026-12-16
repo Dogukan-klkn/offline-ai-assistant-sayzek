@@ -11,7 +11,7 @@ from .. import __version__
 from ..detection.detector import ModelLoadError
 from ..rules.engine import CLASS_LABELS
 from ..services.container import Services
-from ..services.pipeline import PipelineBusy, SourceError
+from ..services.pipeline import PipelineBusy, SourceError, resolve_source
 from ..tracking.tracker import TrackerConfigError
 
 router = APIRouter(prefix="/api")
@@ -23,6 +23,7 @@ def services(request: Request) -> Services:
 
 class StartRequest(BaseModel):
     source: str | None = Field(None, description="Dosya yolu, kamera no veya rtsp://; boş = ayardaki")
+    start_frame: int | None = Field(None, ge=0, description="Başlangıç karesi; boş = ayardaki")
 
 
 class EnhanceRequest(BaseModel):
@@ -51,6 +52,15 @@ def health(svc: Services = Depends(services)) -> dict:
     }
 
 
+def _source_exists(uri: str) -> bool:
+    """Hazır kaynak bu makinede açılabilir mi (dosyası yoksa panelde gösterilmez)."""
+    try:
+        resolve_source(uri)
+        return True
+    except SourceError:
+        return False
+
+
 @router.get("/config")
 def config(svc: Services = Depends(services)) -> dict:
     s = svc.settings
@@ -59,6 +69,7 @@ def config(svc: Services = Depends(services)) -> dict:
         "classes": [{"name": c, "label": CLASS_LABELS.get(c, c)} for c in classes],
         "rois": [r.model_dump() for r in s.rules.rois],
         "default_source": s.source.uri,
+        "presets": [p.model_dump() for p in s.source.presets if _source_exists(p.uri)],
         "stream_fps": s.stream.fps,
         "vlm_model": s.assistant.model,
     }
@@ -73,7 +84,7 @@ def pipeline_status(svc: Services = Depends(services)) -> dict:
 async def pipeline_start(req: StartRequest, svc: Services = Depends(services)) -> dict:
     try:
         # Model ilk seferde yüklenir (birkaç saniye): olay döngüsünü bloklamasın.
-        return await run_in_threadpool(svc.pipeline.start, req.source)
+        return await run_in_threadpool(svc.pipeline.start, req.source, req.start_frame)
     except PipelineBusy as e:
         raise HTTPException(409, str(e)) from e
     except (SourceError, ModelLoadError, TrackerConfigError) as e:
