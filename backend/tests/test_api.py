@@ -86,6 +86,15 @@ def test_timeseries_only_covers_current_run(client, video):
     assert client.get("/api/stats/timeseries", params={"minutes": 5, "bucket_s": 5}).json()["points"]
 
 
+def test_events_answer_only_covers_current_run(client, video):
+    _run_to_end(client, video)
+    first = client.post("/api/assistant/query", json={"question": "Son uyarılar neler?"}).json()
+    _run_to_end(client, video)                       # aynı video ikinci kez: olaylar birikmemeli
+    second = client.post("/api/assistant/query", json={"question": "Son uyarılar neler?"}).json()
+    assert first["answer"].startswith("Bu çalıştırmada")
+    assert second["data"]["totals"] == first["data"]["totals"]
+
+
 def test_pipeline_end_to_end(client, video):
     st = _run_to_end(client, video)
     assert st["finished"] and st["error"] is None
