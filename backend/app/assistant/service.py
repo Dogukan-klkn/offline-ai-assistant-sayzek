@@ -41,6 +41,9 @@ class Answer:
     elapsed_s: float = 0.0
 
 
+NOT_STARTED = "Hat henüz başlatılmadı; bu çalıştırmada kayıt yok. Önce kaynağı başlatın."
+
+
 def _fmt_counts(counts: dict[str, int], classes: list[str]) -> str:
     return ", ".join(f"{counts.get(c, 0)} {label(c)}" for c in classes)
 
@@ -63,7 +66,14 @@ class AssistantService:
         self.vlm = vlm
         self._visible = visible_classes
         self._live = live
-        self._run_started = run_started    # son Başlat zamanı: olay soruları buna bağlanır
+        self._run_started = run_started    # son Başlat zamanı: veritabanı soruları buna bağlanır
+
+    def _since(self, window_s: float | None = None) -> float | None:
+        """Son Başlat'tan (ve varsa son window_s saniyeden) bu yana; hat hiç başlamadıysa None."""
+        started = self._run_started()
+        if started is None:
+            return None
+        return max(time.time() - window_s, started) if window_s else started
 
     def ask(self, question: str) -> Answer:
         t0 = time.perf_counter()
@@ -92,23 +102,23 @@ class AssistantService:
                 if t.confirmed:
                     counts[t.cls_name] = counts.get(t.cls_name, 0) + 1
             text = f"Şu an kadrajda {_fmt_counts(counts, classes)} görünüyor."
-        elif it.scope == "window":
-            counts = self.db.count_tracks(since=time.time() - it.window_s)
-            text = (f"Son {fmt_duration(it.window_s)} içinde "
-                    f"{_fmt_counts(counts, classes)} görüldü (benzersiz nesne).")
         else:
-            session = live.session_id if live else None
-            counts = self.db.count_tracks(session_id=session)
-            where = "Bu oturumda" if session else "Kayıtlarda"
-            text = f"{where} toplam {_fmt_counts(counts, classes)} sayıldı (benzersiz nesne)."
+            since = self._since(it.window_s if it.scope == "window" else None)
+            if since is None:
+                return Answer(NOT_STARTED, "sistem")
+            counts = self.db.count_tracks(since=since)
+            if it.scope == "window":
+                text = (f"Son {fmt_duration(it.window_s)} içinde "
+                        f"{_fmt_counts(counts, classes)} görüldü (benzersiz nesne).")
+            else:
+                text = f"Bu çalıştırmada toplam {_fmt_counts(counts, classes)} sayıldı (benzersiz nesne)."
         return Answer(text, "veritabani", {"counts": {c: counts.get(c, 0) for c in classes},
                                             "scope": it.scope, "window_s": it.window_s})
 
     def _events(self, it: Intent) -> Answer:
-        since = time.time() - it.window_s if it.scope == "window" else None
-        started = self._run_started()
-        if started is not None:            # önceki çalıştırmaların olayları karışmasın
-            since = started if since is None else max(since, started)
+        since = self._since(it.window_s if it.scope == "window" else None)
+        if since is None:
+            return Answer(NOT_STARTED, "sistem")
         events = self.db.recent_events(limit=5, since=since)
         totals = self.db.count_events(since=since)
         if not events:
@@ -116,8 +126,7 @@ class AssistantService:
         kinds = {"tespit": "tespit", "bolge_ihlali": "bölge ihlali", "yogunluk": "yoğunluk"}
         summary = ", ".join(f"{n} {kinds.get(k, k)}" for k, n in totals.items())
         latest = "; ".join(e["message"] for e in events[:3])
-        where = "Bu çalıştırmada toplam" if started is not None else "Toplam"
-        return Answer(f"{where} {sum(totals.values())} olay ({summary}). Son olaylar: {latest}.",
+        return Answer(f"Bu çalıştırmada toplam {sum(totals.values())} olay ({summary}). Son olaylar: {latest}.",
                       "veritabani", {"totals": totals, "events": events})
 
     # ----------------------------- görsel ------------------------------
@@ -138,7 +147,8 @@ class AssistantService:
                    ("üst" if cy < h / 3 else "alt" if cy > 2 * h / 3 else "orta"))
             # Güven değeri verilmez: model yanıtı düşük güven yorumuna kaydırıyordu.
             lines.append(f"- {label(t.cls_name)} #{t.track_id}, konum {pos}")
-        recent = self.db.recent_events(limit=3, since=time.time() - 300)
+        since = self._since(300)
+        recent = self.db.recent_events(limit=3, since=since) if since is not None else []
         if recent:
             lines.append("Son olaylar: " + "; ".join(e["message"] for e in recent))
         context = "\n".join(lines)
