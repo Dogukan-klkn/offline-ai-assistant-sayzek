@@ -44,6 +44,14 @@ export default function App() {
   const labels = useMemo(() => Object.fromEntries((config?.classes ?? []).map((c) => [c.name, c.label])), [config]);
   const events = useMemo(() => [...live.events, ...storedEvents].slice(0, 100), [live.events, storedEvents]);
 
+  // Yeni çalıştırma: uyarılar listesi yalnız bu çalıştırmanın olaylarını gösterir.
+  const startRun = async () => {
+    const r = await api.start(source);
+    setStoredEvents([]);
+    live.clearEvents();
+    return r;
+  };
+
   const act = async (fn) => {
     setBusy(true);
     setError(null);
@@ -87,7 +95,7 @@ export default function App() {
         {running ? (
           <button disabled={busy} onClick={() => act(api.stop)}>Durdur</button>
         ) : (
-          <button className="primary" disabled={busy} onClick={() => act(() => api.start(source))}>
+          <button className="primary" disabled={busy} onClick={() => act(startRun)}>
             {busy ? "Başlatılıyor…" : "Başlat"}
           </button>
         )}

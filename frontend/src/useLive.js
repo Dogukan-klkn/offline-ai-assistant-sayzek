@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { liveUrl } from "./api.js";
 
 /**
@@ -64,5 +64,6 @@ export function useLive() {
     if (prev && prev !== frame) prev.bitmap.close();
   }, [frame]);
 
-  return { connected, status, frame, events };
+  const clearEvents = useCallback(() => setEvents([]), []);  // yeni çalıştırmada eski uyarılar silinir
+  return { connected, status, frame, events, clearEvents };
 }

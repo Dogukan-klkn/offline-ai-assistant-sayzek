@@ -91,11 +91,23 @@ def pipeline_enhance(req: EnhanceRequest, svc: Services = Depends(services)) -> 
     return {"enhance": req.enabled}
 
 
+def _run_since(svc: Services, minutes: float | None) -> float | None:
+    """Okuma başlangıcı: son Başlat'tan (ve istenirse son N dakikadan) bu yana.
+
+    Panel ve asistan yalnız son çalıştırmanın kayıtlarını gösterir; önceki oturumların
+    kayıtları veritabanında kalır ama karışmaz. Hat hiç başlatılmadıysa None döner.
+    """
+    started = svc.pipeline.run_started
+    if started is None:
+        return None
+    return max(time.time() - minutes * 60, started) if minutes else started
+
+
 @router.get("/stats/counts")
 def stats_counts(minutes: float | None = Query(None, gt=0),
                  svc: Services = Depends(services)) -> dict:
-    since = time.time() - minutes * 60 if minutes else None
-    counts = svc.db.count_tracks(since=since)
+    since = _run_since(svc, minutes)
+    counts = {} if since is None else svc.db.count_tracks(since=since)
     return {"minutes": minutes,
             "counts": {c: counts.get(c, 0) for c in svc.pipeline.visible_classes()}}
 
@@ -104,17 +116,16 @@ def stats_counts(minutes: float | None = Query(None, gt=0),
 def stats_timeseries(minutes: float = Query(10, gt=0, le=24 * 60),
                      bucket_s: float = Query(10, ge=1, le=3600),
                      svc: Services = Depends(services)) -> dict:
-    # Yalnız son Başlat'tan bu yana: önceki oturumların kayıtları panel grafiğine karışmaz.
-    started = svc.pipeline.run_started
-    points = [] if started is None else svc.db.timeseries(max(time.time() - minutes * 60, started), bucket_s)
+    since = _run_since(svc, minutes)
+    points = [] if since is None else svc.db.timeseries(since, bucket_s)
     return {"bucket_s": bucket_s, "classes": svc.pipeline.visible_classes(), "points": points}
 
 
 @router.get("/events")
 def events(limit: int = Query(50, ge=1, le=500), minutes: float | None = Query(None, gt=0),
            svc: Services = Depends(services)) -> dict:
-    since = time.time() - minutes * 60 if minutes else None
-    return {"events": svc.db.recent_events(limit=limit, since=since)}
+    since = _run_since(svc, minutes)
+    return {"events": [] if since is None else svc.db.recent_events(limit=limit, since=since)}
 
 
 @router.post("/assistant/query", response_model=QueryResponse)

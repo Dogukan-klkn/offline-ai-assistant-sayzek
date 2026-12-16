@@ -95,6 +95,25 @@ def test_events_answer_only_covers_current_run(client, video):
     assert second["data"]["totals"] == first["data"]["totals"]
 
 
+def test_nothing_from_old_runs_before_start(client, video):
+    # Önceki bir çalıştırmanın kayıtları veritabanında dursa da yeni sunucu bunları göstermez.
+    _run_to_end(client, video)
+    client.app.state.services.pipeline.run_started = None      # sunucu yeniden açılmış gibi
+    assert client.get("/api/events").json()["events"] == []
+    assert set(client.get("/api/stats/counts").json()["counts"].values()) == {0}
+    assert client.get("/api/stats/timeseries").json()["points"] == []
+    for q in ("Son uyarılar neler?", "Son 5 dakikada kaç araç geçti?", "Toplam kaç insan sayıldı?"):
+        assert client.post("/api/assistant/query", json={"question": q}).json()["source"] == "sistem"
+
+
+def test_counts_only_cover_current_run(client, video):
+    _run_to_end(client, video)
+    first = client.get("/api/stats/counts").json()["counts"]
+    _run_to_end(client, video)
+    assert client.get("/api/stats/counts").json()["counts"] == first       # birikmedi
+    assert client.get("/api/events").json()["events"]
+
+
 def test_pipeline_end_to_end(client, video):
     st = _run_to_end(client, video)
     assert st["finished"] and st["error"] is None
