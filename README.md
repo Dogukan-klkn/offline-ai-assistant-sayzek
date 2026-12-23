@@ -84,6 +84,19 @@ Panelde **Başlat** ile hat çalışır. Model, kaynak, eşikler, ilgi bölgeler
 Ollama arka planda çalışmıyorsa önce `ollama serve` başlatılır; VLM olmadan da hat,
 sayımlar ve sayısal sorular çalışır.
 
+### Demo klipleri ve canlı doğruluk
+
+Paneldeki hazır kaynak düğmeleri `data/demo/` altındaki test klipleriyle çalışır (git dışı).
+Klipleri ve her klibin kare kare gerçek etiket dosyasını (`<klip>.gt.json`) üretmek için:
+
+```powershell
+python tracking/demo_gt.py --clips
+```
+
+Kaynak videonun yanında `.gt.json` varsa panel, modelin tespitlerini gerçek etiketlerle
+karşılaştırıp kesinlik, duyarlılık ve F1 değerlerini canlı gösterir; etiket kutuları
+isteğe bağlı olarak görüntünün üstüne çizilir.
+
 ### Geliştirme
 
 ```powershell

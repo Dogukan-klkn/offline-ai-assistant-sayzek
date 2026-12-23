@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { colorOf } from "./classes.js";
 import { useLive } from "./useLive.js";
+import Accuracy from "./components/Accuracy.jsx";
 import Counts from "./components/Counts.jsx";
 import EventList from "./components/EventList.jsx";
 import LiveCanvas from "./components/LiveCanvas.jsx";
@@ -20,6 +21,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [storedEvents, setStoredEvents] = useState([]);
+  const [showGt, setShowGt] = useState(false);
   const [status, setStatus] = useState(null); // hat durumu: REST yanıtları + akıştaki durum paketleri
   const live = useLive();
 
@@ -131,7 +133,7 @@ export default function App() {
 
       <main className="grid">
         <div className="col-main">
-          <LiveCanvas frame={live.frame} rois={config.rois} labels={labels} />
+          <LiveCanvas frame={live.frame} rois={config.rois} labels={labels} showGt={showGt} />
           <div className="card">
             <h2>Zaman serisi <span className="muted">(son 10 dk, benzersiz nesne / 10 sn)</span></h2>
             <TimeSeries classes={config.classes} running={running} />
@@ -140,6 +142,7 @@ export default function App() {
 
         <aside className="col-side">
           <Counts classes={config.classes} active={meta?.active ?? {}} totals={meta?.totals ?? status?.totals ?? {}} />
+          <Accuracy acc={meta?.accuracy} hasFrame={Boolean(meta)} running={running} showGt={showGt} onShowGt={setShowGt} />
 
           <div className="card">
             <h2>Öncelikli hedefler</h2>

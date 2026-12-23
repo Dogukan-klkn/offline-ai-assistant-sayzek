@@ -30,6 +30,7 @@ from ..enhance.enhancer import Enhancer
 from ..rules.engine import Event, RuleEngine, RuleResult
 from ..tracking.tracker import Track, Tracker
 from .broadcast import Broadcaster
+from .groundtruth import EVAL_CONF, AccuracyMeter, load_groundtruth
 
 log = logging.getLogger("sayzek.pipeline")
 
@@ -152,6 +153,7 @@ class Pipeline:
         self._lock = threading.Lock()
         self._state = _State()
         self._live: LiveView | None = None
+        self._accuracy: AccuracyMeter | None = None   # kaynağın etiket dosyası varsa
         # Son Başlat'ın zamanı; durdurulunca da korunur (panel grafiği son çalıştırmayı gösterir).
         self.run_started: float | None = None
 
@@ -192,11 +194,13 @@ class Pipeline:
             first = self.settings.source.start_frame if start_frame is None else start_frame
             if not isinstance(cap_arg, int) and first:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, first)
+            gt = None if isinstance(cap_arg, int) or "://" in cap_arg else load_groundtruth(cap_arg)
+            self._accuracy = AccuracyMeter(gt) if gt is not None else None
             self._stop.clear()
             self.run_started = time.time()
             self._state = _State(running=True, source=uri,
                                  src_fps=cap.get(cv2.CAP_PROP_FPS) or 30.0)
-            self._thread = threading.Thread(target=self._run, args=(cap, detector, isinstance(cap_arg, int)),
+            self._thread = threading.Thread(target=self._run, args=(cap, detector, isinstance(cap_arg, int), first),
                                             name="sayzek-pipeline", daemon=True)
             self._thread.start()
         return self.status()
@@ -237,7 +241,7 @@ class Pipeline:
         self._state.session_id = sid
         return sid
 
-    def _run(self, cap: cv2.VideoCapture, detector: Detector, is_camera: bool) -> None:
+    def _run(self, cap: cv2.VideoCapture, detector: Detector, is_camera: bool, first: int) -> None:
         st, s = self._state, self.settings
         realtime = s.source.realtime and not is_camera
         frame_dt = 1.0 / st.src_fps
@@ -247,6 +251,7 @@ class Pipeline:
         sid = self._new_session()
         t_next = t_stream = t_commit = t_window = time.perf_counter()
         n_window = 0
+        pos = first                      # videodaki kare numarası (etiketle eşlemek için)
         try:
             while not self._stop.is_set():
                 t0 = time.perf_counter()
@@ -254,6 +259,9 @@ class Pipeline:
                 if not ok:
                     if s.source.loop and not is_camera:
                         cap.set(cv2.CAP_PROP_POS_FRAMES, s.source.start_frame)
+                        pos = s.source.start_frame
+                        if self._accuracy is not None:
+                            self._accuracy.reset()
                         self.db.end_session(sid)
                         sid = self._new_session()
                         continue
@@ -263,8 +271,16 @@ class Pipeline:
                 h, w = frame.shape[:2]
                 st.frame_size = (w, h)
                 ts = time.time()
-                tracks = self._tracker.update(detector.predict(frame), (h, w))
+                dets = detector.predict(frame)
+                tracks = self._tracker.update(dets, (h, w))
                 result = self.rules.evaluate(tracks, (w, h), ts)
+                if self._accuracy is not None:
+                    # Modelin bu karedeki çıktısı (eşik üstü tespitler) gerçek etiketle karşılaştırılır.
+                    thr = s.rules.class_thresholds
+                    self._accuracy.update(pos, [(d.cls_name, (d.xyxy[0] / w, d.xyxy[1] / h,
+                                                              d.xyxy[2] / w, d.xyxy[3] / h))
+                                                for d in dets if d.conf >= thr.get(d.cls_name, EVAL_CONF)], ts)
+                pos += 1
                 for t in tracks:
                     if t.confirmed:
                         st.totals[t.track_id] = t.cls_name
@@ -332,5 +348,6 @@ class Pipeline:
             "totals": dict(Counter(st.totals.values())),
             "priorities": [p.__dict__ for p in result.priorities[:5]],
             "events": [e.__dict__ for e in events],
+            "accuracy": self._accuracy.summary() if self._accuracy is not None else None,
         }
         return meta

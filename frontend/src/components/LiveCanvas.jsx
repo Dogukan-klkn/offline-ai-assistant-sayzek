@@ -5,8 +5,10 @@ import { colorOf } from "../classes.js";
  * Canlı kare + kutular + ID'ler + ilgi bölgeleri.
  * Kutular normalize (0..1) gelir; tuval boyutundan bağımsız çizilir.
  * Onaylanmamış (henüz sayılmamış) izler kesikli ve soluk çizilir.
+ * showGt: videonun gerçek etiketleri beyaz kesikli, yok sayılan bölgeler gri,
+ * etikette "hayvan değil" denen sıcak cisimler turuncu kesikli çizilir.
  */
-export default function LiveCanvas({ frame, rois, labels }) {
+export default function LiveCanvas({ frame, rois, labels, showGt = false }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -37,6 +39,29 @@ export default function LiveCanvas({ frame, rois, labels }) {
       ctx.fillText(roi.name, roi.polygon[0][0] * W + 4, roi.polygon[0][1] * H + 16);
     }
 
+    // Gerçek etiketler (doğruluk ölçümünün karşılaştırdığı kutular)
+    const gt = showGt ? meta.accuracy?.frame : null;
+    if (gt) {
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "rgba(156, 163, 175, 0.8)";
+      for (const [x0, y0, x1, y1] of gt.ignore) ctx.strokeRect(x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H);
+      ctx.strokeStyle = "#fff";
+      for (const [, x0, y0, x1, y1] of gt.gt) {
+        const p = 3;  // modelin kutusuyla üst üste binmesin diye biraz dışarıdan
+        ctx.strokeRect(x0 * W - p, y0 * H - p, (x1 - x0) * W + 2 * p, (y1 - y0) * H + 2 * p);
+      }
+      // Etiketçinin "hayvan değil" dediği sıcak cisimler: model burada kutu verirse yanlış alarm
+      ctx.strokeStyle = "#fb923c";
+      ctx.fillStyle = "#fb923c";
+      ctx.font = "11px system-ui";
+      for (const [x0, y0, x1, y1] of gt.negative ?? []) {
+        ctx.strokeRect(x0 * W - 3, y0 * H - 3, (x1 - x0) * W + 6, (y1 - y0) * H + 6);
+        ctx.fillText("hayvan değil", x0 * W, y1 * H + 14);
+      }
+      ctx.setLineDash([]);
+    }
+
     // İzler
     ctx.font = "12px system-ui";
     for (const t of meta.tracks) {
@@ -56,7 +81,7 @@ export default function LiveCanvas({ frame, rois, labels }) {
       ctx.fillText(text, x0 + 3, y0 - 4);
       ctx.globalAlpha = 1;
     }
-  }, [frame, rois, labels]);
+  }, [frame, rois, labels, showGt]);
 
   return (
     <div className="live">
