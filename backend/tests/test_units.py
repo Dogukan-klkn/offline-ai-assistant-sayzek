@@ -147,3 +147,41 @@ def test_db_window_counts(tmp_path):
     ts = db.timeseries(now - 900, 60)
     assert sum(p.get("arac", 0) for p in ts) == 2
     db.close()
+
+
+# ------------------------- canlı doğruluk (etiketle karşılaştırma) -------------------------
+from app.services.groundtruth import AccuracyMeter, match_frame, sidecar_path  # noqa: E402
+
+
+def test_match_frame_counts_errors():
+    gt = [("insan", (0.1, 0.1, 0.2, 0.2)), ("arac", (0.5, 0.5, 0.7, 0.7))]
+    assert match_frame([("insan", (0.1, 0.1, 0.2, 0.2)), ("arac", (0.51, 0.5, 0.7, 0.7))], gt) == (2, 0, 0)
+    # yanlış sınıf: hem yanlış alarm hem kaçırma
+    assert match_frame([("hayvan", (0.1, 0.1, 0.2, 0.2))], gt[:1]) == (0, 1, 1)
+    # kayık kutu (IoU < 0,5) eşleşmez; fazladan kutu yanlış alarm
+    assert match_frame([("insan", (0.17, 0.17, 0.27, 0.27)), ("insan", (0.8, 0.8, 0.9, 0.9))], gt[:1]) == (0, 2, 1)
+    # yok sayma bölgesindeki eşleşmeyen tespit ceza almaz
+    assert match_frame([("hayvan", (0.8, 0.8, 0.85, 0.85))], [], [(0.75, 0.75, 0.9, 0.9)]) == (0, 0, 0)
+
+
+def test_accuracy_drops_on_error_and_skips_unlabelled():
+    box = ["insan", 0.1, 0.1, 0.2, 0.2]
+    meter = AccuracyMeter([{"g": [box], "i": []}] * 10 + [None] * 2)
+    right = [("insan", (0.1, 0.1, 0.2, 0.2))]
+    for k in range(5):
+        meter.update(k, right, ts=k * 0.1)
+    s = meter.summary()
+    assert s["total"]["f1"] == 1.0 and s["window"]["f1"] == 1.0
+    meter.update(5, [], ts=0.5)                                    # kaçırma
+    meter.update(6, right + [("arac", (0.5, 0.5, 0.6, 0.6))], ts=0.6)   # yanlış alarm
+    s = meter.summary()
+    assert s["total"]["recall"] < 1 and s["total"]["precision"] < 1 and s["window"]["f1"] < 1
+    assert s["frame"]["fp"] == 1
+    meter.update(10, [], ts=0.7)                                   # etiketsiz kare: sayılmaz
+    assert meter.summary()["labelled"] is False and meter.summary()["total"]["tp"] == 6
+    meter.update(3, right, ts=20.0)                                # 5 sn sonra pencere yenilenir
+    assert meter.summary()["window"]["f1"] == 1.0
+
+
+def test_sidecar_path():
+    assert sidecar_path("data/demo/276_domuz.mp4").name == "276_domuz.gt.json"

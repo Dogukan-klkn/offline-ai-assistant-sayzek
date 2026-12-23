@@ -204,3 +204,29 @@ def test_websocket_stream(client, tmp_path):
 def test_enhance_toggle(client):
     assert client.put("/api/pipeline/enhance", json={"enabled": True}).json() == {"enhance": True}
     assert client.get("/api/pipeline/status").json()["enhance"] is True
+
+
+def _write_gt(video, frames, boxes):
+    (video.parent / f"{video.stem}.gt.json").write_text(
+        json.dumps({"frames": [{"g": boxes, "i": []}] * frames}), encoding="utf-8")
+
+
+def test_live_accuracy_against_labels(client, video):
+    pipe = client.app.state.services.pipeline
+    car = ["arac", 250 / 320, 30 / 320, 290 / 320, 60 / 320]       # sentetik videodaki sabit araç
+    _write_gt(video, 60, [car])
+    _run_to_end(client, video)
+    total = pipe._accuracy.summary()["total"]
+    assert total["tp"] > 40 and total["fn"] < 10                   # araç bulundu
+    assert total["fp"] > 40 and total["precision"] < 0.6          # etikette olmayan insan = yanlış alarm
+
+    # Etikette modelin göremeyeceği bir nesne daha: duyarlılık düşmeli
+    ghost = ["hayvan", 0.05, 0.8, 0.1, 0.85]
+    _write_gt(video, 60, [car, ghost])
+    _run_to_end(client, video)
+    assert pipe._accuracy.summary()["total"]["recall"] < total["recall"]
+
+
+def test_no_accuracy_without_labels(client, video):
+    _run_to_end(client, video)
+    assert client.app.state.services.pipeline._accuracy is None
