@@ -48,16 +48,17 @@
 
 ```mermaid
 flowchart LR
-    A[Video / Kamera<br/>termal kaynak] --> B[Görüntü İyileştirme<br/>CLAHE + medyan filtre]
-    B --> C[Nesne Tespiti<br/>YOLOv8s]
-    C --> D[Takip<br/>ByteTrack]
-    D --> E[Kural Motoru<br/>bölge · uyarı · öncelik]
-    E --> F[(SQLite<br/>olay veritabanı)]
-    E --> G[WebSocket<br/>yayın]
-    G --> H[React Panel]
-    F --> I[Asistan]
-    I -->|görsel soru| J[Qwen3-VL-2B<br/>Ollama]
-    H <-->|soru / yanıt| I
+    A["Video / Kamera<br/>termal kaynak"] --> B["Görüntü İyileştirme<br/>CLAHE + medyan filtre"]
+    B --> C["Nesne Tespiti<br/>YOLOv8s"]
+    C --> D["Takip<br/>ByteTrack"]
+    D --> E["Kural Motoru<br/>bölge, uyarı, öncelik"]
+    E --> F[("SQLite<br/>olay veritabanı")]
+    E --> G["WebSocket<br/>yayın"]
+    G --> H["React Panel"]
+    F --> I["Asistan"]
+    H -- "soru" --> I
+    I -- "yanıt" --> H
+    I -- "görsel soru" --> J["Qwen3-VL-2B<br/>Ollama"]
 ```
 
 Hattın her adımı `backend/app/` altında ayrı bir modüldür. FastAPI arka ucu çıkarımı tam hızda çalıştırır; panele görüntü ayarlanabilir kare hızında (varsayılan 15 FPS) gönderilir.
